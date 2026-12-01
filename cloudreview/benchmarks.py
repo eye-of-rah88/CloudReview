@@ -17,8 +17,37 @@ CIS_PAGES = {
 }
 
 
+_CATALOGUE: dict | None = None
+_PACKS: dict = {}
+
+
 def load_catalogue() -> dict:
-    return json.loads(CATALOGUE_PATH.read_text(encoding="utf-8"))["benchmarks"]
+    """The catalogue, with the active pack version of each benchmark once activate() has run."""
+    global _CATALOGUE
+    if _CATALOGUE is None:
+        _CATALOGUE = json.loads(CATALOGUE_PATH.read_text(encoding="utf-8"))["benchmarks"]
+    return _CATALOGUE
+
+
+def activate(pins: dict | None = None) -> dict:
+    """Load the built in checks, then apply the newest trusted check pack for each benchmark
+    (or the pinned version). Safe to call more than once."""
+    from . import aws, azure, entra  # noqa: F401  (registers the built in checks)
+    from .packs import apply, choose_active
+    if _PACKS.get("_done") == (pins or {}):
+        return _PACKS
+    active = choose_active(pins)
+    for w in apply(active, load_catalogue()):
+        import logging
+        logging.getLogger("cloudreview").warning(w)
+    _PACKS.clear()
+    _PACKS.update(active)
+    _PACKS["_done"] = pins or {}
+    return _PACKS
+
+
+def active_packs() -> dict:
+    return {k: v for k, v in _PACKS.items() if not k.startswith("_")}
 
 
 def resolve_selection(include: list[str] | None, clouds: list[str]) -> set[str]:
@@ -78,17 +107,18 @@ def check_updates(clouds=("aws", "azure"), fetch=_page_text) -> list[dict]:
             continue
         known_names = set()
         for key, b in cat.items():
-            if b["cloud"] != cloud:
+            if b["cloud"] != cloud or b.get("cis") is False:
                 continue
             known_names.add(b["cis_listing_name"].lower())
             pub = published.get(b["cis_listing_name"])
+            have = b.get("pack_version") or b["version"]
             if pub is None:
                 status = "not found on page, check manually"
-            elif _vtuple(pub) > _vtuple(b["version"]):
+            elif _vtuple(pub) > _vtuple(have):
                 status = "NEWER VERSION AVAILABLE"
             else:
                 status = "up to date"
-            rows.append({"cloud": cloud, "key": key, "title": b["title"], "catalogue": b["version"],
+            rows.append({"cloud": cloud, "key": key, "title": b["title"], "catalogue": have,
                          "published": pub or "-", "status": status})
         for name, ver in published.items():
             is_platform = "services" in name.lower() or "foundations" in name.lower()
@@ -101,10 +131,13 @@ def check_updates(clouds=("aws", "azure"), fetch=_page_text) -> list[dict]:
 def print_catalogue(selected: set[str] | None = None):
     cat = load_catalogue()
     counts = check_counts()
-    print(f"{'KEY':<20} {'VERSION':<9} {'CHECKS':<7} {'SELECTED':<9} TITLE")
+    print(f"{'KEY':<20} {'CIS SITE':<9} {'PACK':<7} {'CHECKS':<7} {'SELECTED':<9} TITLE")
     for k, b in cat.items():
         sel = "-" if b.get("not_covered") else ("yes" if (selected is None or k in selected) else "no")
-        print(f"{k:<20} {b['version']:<9} {counts.get(k, 0):<7} {sel:<9} {b['title']}")
+        site = b["version"] if b.get("cis") is not False else "-"
+        print(f"{k:<20} {site:<9} {b.get('pack_version', '-'):<7} {counts.get(k, 0):<7} {sel:<9} {b['title']}")
+    print("\nCIS SITE is the newest version on the CIS website when the tool was released. PACK is the check pack "
+          "the tool uses for recommendation numbers. entra-review only runs with --entra.")
 
 
 def choose_interactive(config_path: Path) -> list[str]:
@@ -114,7 +147,8 @@ def choose_interactive(config_path: Path) -> list[str]:
     counts = check_counts()
     print("Which CIS benchmarks should this assessment include?\n")
     for i, k in enumerate(keys, 1):
-        print(f"  {i:>2}. {cat[k]['title']} v{cat[k]['version']}  ({counts.get(k, 0)} checks)")
+        ver = f" v{cat[k].get('pack_version') or cat[k]['version']}" if cat[k].get("cis") is not False else ""
+        print(f"  {i:>2}. {cat[k]['title']}{ver}  ({counts.get(k, 0)} checks)")
     print("\nType the numbers separated by spaces, or press Enter for all.")
     answer = input("> ").strip()
     if not answer:

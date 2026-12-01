@@ -9,6 +9,7 @@ FOUNDATIONS = "aws-foundations"
 COMPUTE = "aws-compute"
 DATABASE = "aws-database"
 STORAGE = "aws-storage"
+EXTENDED = "aws-extended"
 
 ADMIN_PORTS = (22, 3389)
 

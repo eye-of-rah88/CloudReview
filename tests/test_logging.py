@@ -39,7 +39,7 @@ def test_access_denied_gets_permission_hint():
 
 def test_azure_hints():
     assert "Microsoft.Storage/storageAccounts/read" in azure_hint(403, "AuthorizationFailed", "storage_accounts", "management.azure.com")
-    assert "--no-entra" in azure_hint(403, "Authorization_RequestDenied", "graph_authorization_policy", "graph.microsoft.com")
+    assert "Global Reader" in azure_hint(403, "Authorization_RequestDenied", "graph_authorization_policy", "graph.microsoft.com")
 
 
 def test_run_writes_logs_and_problems(tmp_path, monkeypatch):

@@ -4,7 +4,9 @@ This guide explains what CloudReview does, what it looks at, and how to run it. 
 
 ## What the tool does
 
-CloudReview reads the security settings of your AWS accounts and Azure subscriptions and compares them with the security benchmarks published by the Center for Internet Security (CIS). It then produces a report showing which settings meet the benchmark and which do not, with advice on how to fix each one.
+CloudReview reads the security settings of your AWS accounts and Azure subscriptions and compares them with the security benchmarks published by the Center for Internet Security (CIS). It also runs a set of extra checks that go beyond CIS, and if you ask it to, a full review of your Microsoft Entra ID tenant. It then produces a report showing which settings meet the benchmark and which do not, with advice on how to fix each one.
+
+At the end of the run it looks at all of the findings together and maps out the routes an attacker could realistically chain together to compromise the environment. Each route shows the steps, the matching MITRE ATT&CK techniques and the one or two fixes that would break it.
 
 It works in much the same way as a person clicking through the AWS or Azure console and noting down settings, only faster and more consistently.
 
@@ -12,8 +14,8 @@ It works in much the same way as a person clicking through the AWS or Azure cons
 
 The tool is strictly read only. In particular it
 
-* never creates, changes or deletes anything in your cloud accounts
-* never reads the contents of your data, such as files in S3 buckets or blob storage, database rows or Key Vault secrets
+* never creates, changes or deletes anything in your cloud accounts or your Entra tenant
+* never reads the contents of your data, such as files in S3 buckets or blob storage, database rows or Key Vault secret values
 * never calls the Azure operations that reveal keys or connection strings (these are POST operations in Azure, and the tool can only send GET requests)
 * never sends your results anywhere. Reports are written to a folder on the machine where you run it, and you decide who to share them with
 
@@ -23,38 +25,54 @@ There is one small exception worth knowing about. AWS only provides the IAM cred
 
 ## What the tool checks
 
-The tool covers 164 checks across the following CIS benchmarks.
+The tool has 301 checks in total. 124 cover AWS, 133 cover Azure and 44 cover Entra ID.
 
-| Cloud | Benchmark | Version on CIS website at release |
-|---|---|---|
-| AWS | CIS Amazon Web Services Foundations | 7.1.0 |
-| AWS | CIS AWS Compute Services | 2.0.0 |
-| AWS | CIS AWS Database Services | 2.0.0 |
-| AWS | CIS AWS Storage Services | 1.0.1 |
-| Azure | CIS Microsoft Azure Foundations | 7.0.0 |
-| Azure | CIS Microsoft Azure Compute Services | 2.0.1 |
-| Azure | CIS Microsoft Azure Database Services | 2.0.1 |
-| Azure | CIS Microsoft Azure Storage Services | 2.0.0 |
+| Cloud | Benchmark | Newest on the CIS website at release | Numbering used by the tool |
+|---|---|---|---|
+| AWS | CIS Amazon Web Services Foundations | 7.1.0 | 6.0.0 |
+| AWS | CIS AWS Compute Services | 2.0.0 | 2.0.0 |
+| AWS | CIS AWS Database Services | 2.0.0 | 2.0.0 |
+| AWS | CIS AWS Storage Services | 1.0.1 | 1.0.1 |
+| Azure | CIS Microsoft Azure Foundations | 7.0.0 | 5.0.0 |
+| Azure | CIS Microsoft Azure Compute Services | 2.0.1 | 2.0.1 |
+| Azure | CIS Microsoft Azure Database Services | 2.0.1 | 2.0.1 |
+| Azure | CIS Microsoft Azure Storage Services | 2.0.0 | 2.0.0 |
+| AWS | CloudReview AWS extended checks | not a CIS benchmark | 2.0.0 |
+| Azure | CloudReview Azure extended checks | not a CIS benchmark | 2.0.0 |
+| Entra ID | CloudReview Entra ID review (only with `--entra`) | not a CIS benchmark | 2.0.0 |
+
+The Foundations numbering is a version or two behind the CIS website because the recommendation numbers are taken from public sources. The settings themselves are still checked, and when newer numbering becomes available it can be added as a check pack without changing the code (see Keeping the benchmarks up to date below).
 
 In plain terms, it looks at the following areas.
 
-**AWS (71 checks)**
+**AWS**
 
-* Identity and access. Root user protection and MFA, password policy, unused or old access keys, users with direct permissions, overly broad admin policies, IAM Access Analyzer
-* Logging and monitoring. CloudTrail coverage and protection, AWS Config, VPC flow logs, KMS key rotation, CloudWatch alarms for sensitive changes, Security Hub
-* Storage. S3 public access, encryption in transit, versioning and MFA delete, EBS and EFS encryption, public snapshots
-* Networking and compute. Security groups and network ACLs open to the internet, default security groups, IMDSv2 on EC2, public AMIs, Lambda exposure and runtimes
-* Databases. RDS encryption, public access, backups, Multi AZ and patching, DynamoDB recovery, ElastiCache and Redshift encryption
+* Identity and access. Root user protection and MFA, password policy, unused or old access keys, overly broad admin policies, roles that anyone can assume, cross account trust without an external ID, GitHub and other OIDC trust that is not tied to a repository, and users or roles that can grant themselves more access
+* Logging and threat detection. CloudTrail, AWS Config, VPC flow logs, KMS key rotation, CloudWatch alarms, Security Hub, GuardDuty, Inspector and Macie
+* Storage and data. S3 public access and encryption, EBS and EFS encryption, public snapshots and AMIs, public SNS topics, SQS queues, ECR repositories and KMS keys
+* Networking and compute. Security groups open to the internet including database and remote admin ports, IMDSv2, EKS endpoint exposure and logging, load balancer and CloudFront TLS, API Gateway logging and WAF, Lambda functions with admin roles
+* Databases. RDS encryption, public access, backups and deletion protection, DynamoDB, ElastiCache and Redshift
+* Organisation wide. AWS Organizations, backup plans and vault lock, Systems Manager coverage, expiring certificates
 
-**Azure (93 checks)**
+**Azure**
 
-* Entra ID tenant settings. Security defaults or Conditional Access, guest access and invitations, who can register apps or create tenants and groups
-* Defender for Cloud. Which Defender plans are on, and whether alerts reach the right people
-* Logging and monitoring. Activity log export and alert rules for sensitive changes, Key Vault audit logging
-* Networking. Internet exposed RDP, SSH, UDP and web ports, Network Watcher, flow log retention, Azure Bastion
-* Storage accounts. Secure transfer, TLS version, anonymous access, shared key access, firewall, soft delete and more
-* Databases. Azure SQL auditing, Defender, Entra authentication, firewall rules and encryption, plus PostgreSQL, MySQL and Cosmos DB settings
-* Compute. Virtual machine disks, Trusted Launch and encryption, and App Service HTTPS, TLS, FTP and debugging settings
+* Defender for Cloud plans and alerting
+* Who holds Owner and User Access Administrator, and service principals with high privilege
+* Logging and alert rules for sensitive changes, including Service Health
+* Networking. Internet exposed RDP, SSH, UDP and web ports, subnets without a network security group, Application Gateway WAF, DDoS protection, Network Watcher and Bastion
+* Storage accounts. Secure transfer, TLS, anonymous access, shared key access, public network access, soft delete, versioning and SMB settings
+* Databases. Azure SQL, PostgreSQL, MySQL and Cosmos DB
+* Compute and containers. Virtual machines, AKS clusters, Container Registry, App Service, Databricks
+* Messaging and AI. Redis, Service Bus, Event Hubs and Azure AI services
+
+**Entra ID (opt in)**
+
+* Conditional Access. MFA for all users, admins and Azure management, legacy authentication, sign in and user risk, device code flow, report only policies, broad exclusions and trusted locations
+* External and guest access. Guest permissions, who can invite guests, email verified self join, cross tenant access defaults and a list of guests to review
+* Dynamic groups. Every dynamic membership rule is read and flagged where a guest or an ordinary user could make themselves match it, for example rules based on attributes users can edit
+* Privileged roles. Global Administrator count, guests, disabled or synced accounts in admin roles, service principals holding admin roles, and whether PIM is used
+* Applications and consent. User consent settings, admin consent workflow, apps with high risk Graph permissions, long lived client secrets
+* Tenant settings. Who can register apps, create tenants or security groups, read BitLocker keys, password protection, smart lockout, phishing resistant MFA and domain federation
 
 The full list, with what each check reads and how to fix a failure, is in [CHECKS.md](CHECKS.md).
 
@@ -63,7 +81,8 @@ The full list, with what each check reads and how to fix a failure, is in [CHECK
 1. A computer with Python 3.11 or newer. Windows, macOS and Linux all work.
 2. Sign in details with read only access.
    * **AWS.** Either attach the AWS managed policy `SecurityAudit` to the role or user you will use, or create a tighter custom policy from [policies/aws-cloudreview-readonly-policy.json](../policies/aws-cloudreview-readonly-policy.json). Both are read only.
-   * **Azure.** Give the account the built in **Reader** role on each subscription to be assessed. For the Entra ID tenant checks the account also needs the Entra **Global Reader** role. If you would rather not grant that, the tenant checks can be switched off. A tighter custom Azure role is provided in [policies/azure-cloudreview-readonly-role.json](../policies/azure-cloudreview-readonly-role.json).
+   * **Azure.** Give the account the built in **Reader** role on each subscription to be assessed. A tighter custom Azure role is provided in [policies/azure-cloudreview-readonly-role.json](../policies/azure-cloudreview-readonly-role.json).
+   * **Entra ID, only if you will use `--entra`.** The account needs the Entra **Global Reader** directory role. If you run the tool as a service principal instead, grant the Microsoft Graph application permissions listed in [policies/entra-graph-permissions.txt](../policies/entra-graph-permissions.txt). All of them are read permissions.
 3. For signing in, the AWS CLI and the Azure CLI are the simplest route, although they are not strictly required.
 
 ## How to run it
@@ -95,7 +114,7 @@ aws sts get-caller-identity --profile your-profile-name
 
 The second command simply confirms which account you are signed in to.
 
-For Azure run
+For Azure and Entra ID run
 
 ```
 az login --tenant your-tenant-id
@@ -119,22 +138,15 @@ This creates a file called `scope.toml`. Open it in any text editor. The comment
 * `regions` to limit AWS to the regions you actually use, for example `["eu-west-2", "eu-west-1"]`. Leave it empty to cover every enabled region
 * `subscriptions` to choose Azure subscriptions by ID or by name. Leave it empty to cover every subscription you can see
 * `resource_groups` if you only want part of a subscription
+* `enabled` under `[entra]` to include the Entra ID review
 
 **Step 4. Choose the benchmarks (optional)**
 
-By default every benchmark is included. To pick from a menu run
+By default every benchmark for the chosen clouds is included. To pick from a menu run
 
 ```
 python -m cloudreview benchmarks --choose
 ```
-
-To see whether CIS has published newer versions than the tool was built against, run
-
-```
-python -m cloudreview benchmarks --check-updates
-```
-
-This only reads the public CIS website. If a newer version exists, the tool still runs as normal and tells you which benchmark has moved on so it can be updated.
 
 **Step 5. Run the assessment**
 
@@ -146,16 +158,57 @@ You can also override the scope file on the command line, for example
 
 ```
 python -m cloudreview run --cloud aws --aws-profile prod --regions eu-west-2,eu-west-1
-python -m cloudreview run --cloud azure --subscriptions "Production,Shared Services"
+python -m cloudreview run --cloud azure --subscriptions "Production,Shared Services" --entra
 ```
 
 A small estate takes a few minutes. Large estates with many regions or subscriptions take longer.
+
+## Optional extras
+
+These are all off unless you switch them on, and until you do the tool cannot make the calls involved.
+
+| Option | What it adds | Extra access needed |
+|---|---|---|
+| `--entra` | The Entra ID tenant review described above | Global Reader, or the Graph permissions in `policies/entra-graph-permissions.txt` |
+| `--keyvault-items` | Checks that Key Vault keys, secrets and certificates have expiry dates and are not about to expire. Only names and dates are read, never secret values | The Key Vault data actions in `policies/azure-cloudreview-readonly-role-with-keyvault-items.json` |
+| `--scan-secrets` | Looks for things that look like passwords or keys in Lambda environment variables and EC2 user data. The report only names where something was found and what kind of pattern matched. The value itself is never saved | `lambda:ListFunctions` and `ec2:DescribeInstanceAttribute`, both in `policies/aws-cloudreview-readonly-policy-with-opt-ins.json` |
+| `--no-attack-paths` | Turns off the attack path map if you only want the benchmark results | None |
+
+Each of these can also be set in `scope.toml`.
+
+## Keeping the benchmarks up to date
+
+The CIS recommendation numbers and some of the checks live in check packs, which are small JSON files in the `packs` folder. A new pack can add new checks without any change to the code, and every check in a pack is held to the same read only rules as the rest of the tool.
+
+To see whether CIS or CloudReview have published anything newer, run
+
+```
+python -m cloudreview benchmarks --check-updates
+```
+
+This only reads the public CIS website and the CloudReview pack list. To see which packs are installed and which one is in use for each benchmark, run
+
+```
+python -m cloudreview benchmarks --packs
+```
+
+When `--check-updates` reports a newer pack, download it, read what it contains, then approve it. A downloaded pack is never used until it has been approved, and the tool refuses any pack whose contents have changed since approval. For example, if a pack for version 7.1.0 has been published
+
+```
+python -m cloudreview benchmarks --download aws-foundations 7.1.0
+python -m cloudreview benchmarks --approve aws-foundations 7.1.0
+```
+
+If your assessor sends you a pack file directly, use `--install-pack <file>` in place of `--download`.
+
+The approve step prints every check the pack adds and every call those checks would make before it asks you to confirm. If a report has to stay on an older version, pin it in `scope.toml` under `[benchmarks.versions]`.
 
 ## What you get back
 
 Each run creates a new dated folder inside `output`. It contains
 
 * `report.html`, a readable report you can open in any browser. It works offline and loads nothing from the internet
+* `attack-paths.html` and `attack-paths.json`, the attack path map on its own
 * `findings.json`, the complete results for analysis or import into other tools
 * `findings.csv`, the same results for a spreadsheet
 * `errors.json`, a list of anything that went wrong, such as a missing permission, with a suggested fix for each
@@ -176,14 +229,22 @@ Please send the whole folder back to your assessor. It contains configuration de
 
 A failed check is not always a problem. There may be a good business reason for a setting, and your assessor will discuss these with you.
 
+The report also lists the CIS recommendations that cannot be checked automatically, so you can see exactly what still needs a person to look at it.
+
+**Attack paths.** Each path is marked either **likely**, where every finding it depends on failed, or **review**, where at least one step rests on a result a person needs to confirm. The paths are worked out from the findings file alone, with no extra calls to your environment, so your assessor can also rebuild them later with
+
+```
+python -m cloudreview attack-paths output/<run folder>
+```
+
 ## If something goes wrong
 
 The tool keeps going when a single check fails, so one missing permission never stops the whole assessment. Whenever something goes wrong it records
 
 * which check was running
-* which account or subscription and which region
+* which account, subscription or tenant and which region
 * the exact API call that failed
-* the error code returned by AWS or Azure, the HTTP status and the request ID (useful if you need to raise a case with AWS or Microsoft support)
+* the error code returned by AWS, Azure or Microsoft Graph, the HTTP status and the request ID (useful if you need to raise a case with AWS or Microsoft support)
 * a plain English hint on how to fix it, for example the exact permission that is missing
 
 You will find this in three places.
@@ -210,7 +271,8 @@ The logs never contain passwords, access keys, session tokens or Azure access to
 | ExpiredToken, InvalidClientTokenId or HTTP 401 | Your sign in has expired | Sign in again and re-run |
 | ProfileNotFound | The AWS profile name in scope.toml does not exist on this computer | Check the name against your AWS config file |
 | RegionNotEnabled or OptInRequired | A region in your list is not enabled for the account | Remove it from `regions` or add it to `exclude_regions` |
-| Errors on the Entra ID checks only | The account cannot read tenant settings | Grant the Global Reader directory role, or add `--no-entra` |
+| HTTP 403 on the Entra ID checks only | The account cannot read tenant settings | Grant the Global Reader directory role, or leave out `--entra` |
+| Skipping pack ... not trusted or approved | A pack has been added or changed but not approved | Run the `benchmarks --approve` command shown in the message, after reading what it prints |
 | ConnectionError or EndpointConnectionError | The computer cannot reach AWS or Azure | Check your network or proxy. If you use a proxy, set the `HTTPS_PROXY` environment variable |
 
 If you are not sure what an error means, send the whole run folder to your assessor. `run.log` and `errors.json` usually show the cause straight away.
@@ -221,7 +283,7 @@ If you are not sure what an error means, send the whole run folder to your asses
 The tool makes ordinary read requests at a modest rate and backs off automatically if a cloud provider asks it to slow down. These read requests carry no charge in normal use.
 
 **Can we see exactly what it does first?**
-Yes. Read [CHECKS.md](CHECKS.md) for every call it makes, and [REVIEWER_NOTES.md](REVIEWER_NOTES.md) for how the read only protection works. You can also run `python -m cloudreview permissions aws` or `python -m cloudreview permissions azure` to print the exact permissions it needs.
+Yes. Read [CHECKS.md](CHECKS.md) for every call it makes, and [REVIEWER_NOTES.md](REVIEWER_NOTES.md) for how the read only protection works. You can also run `python -m cloudreview permissions aws`, `python -m cloudreview permissions azure` or `python -m cloudreview permissions entra` to print the exact permissions it needs.
 
 **Can we run it ourselves without the assessor present?**
 Yes. That is how it is designed to be used.

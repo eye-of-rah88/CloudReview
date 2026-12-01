@@ -1,0 +1,13 @@
+Microsoft Graph application or delegated permissions needed for the Entra review.
+When you sign in as a user, that account also needs a directory role that can read these, such as Global Reader.
+
+Application.Read.All
+AuditLog.Read.All
+Directory.Read.All
+Domain.Read.All
+Group.Read.All
+Organization.Read.All
+Policy.Read.All
+Policy.Read.DeviceConfiguration
+RoleManagement.Read.Directory
+User.Read.All

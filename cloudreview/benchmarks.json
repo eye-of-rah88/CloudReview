@@ -1,5 +1,5 @@
 {
-  "_note": "Benchmark catalogue. 'version' is the latest version published on the CIS website when this catalogue was last reviewed. 'reference_numbering' says which version the recommendation numbers in the checks follow. Recommendation numbers that are null are mapped by section and title only and should be confirmed against the licensed CIS PDF. Run 'python -m cloudreview benchmarks --check-updates' to compare with the CIS website.",
+  "_note": "Benchmark catalogue. 'version' is the latest version published on the CIS website when this catalogue was last reviewed. The recommendation numbers the tool reports come from the active check pack for each benchmark (see packs/ and 'python -m cloudreview benchmarks --packs'). Benchmarks with no pack are mapped by section and title only. Entries with cis false are CloudReview's own extended checks, not CIS content.",
   "reviewed": "2026-12-01",
   "benchmarks": {
     "aws-foundations": {
@@ -7,7 +7,7 @@
       "title": "CIS Amazon Web Services Foundations Benchmark",
       "cis_listing_name": "Amazon Web Services Foundations",
       "version": "7.1.0",
-      "reference_numbering": "5.0.0",
+      "reference_numbering": null,
       "cis_page": "https://www.cisecurity.org/benchmark/amazon_web_services"
     },
     "aws-compute": {
@@ -83,6 +83,30 @@
       "reference_numbering": null,
       "cis_page": "https://www.cisecurity.org/benchmark/azure",
       "not_covered": true
+    },
+    "aws-extended": {
+      "cloud": "aws",
+      "title": "CloudReview AWS extended checks",
+      "cis": false,
+      "version": "2.0.0",
+      "reference_numbering": null,
+      "description": "Checks beyond CIS that other cloud review tools and attackers focus on, such as GuardDuty, EKS, load balancers, CloudFront, role trust policies and privilege escalation permissions."
+    },
+    "azure-extended": {
+      "cloud": "azure",
+      "title": "CloudReview Azure extended checks",
+      "cis": false,
+      "version": "2.0.0",
+      "reference_numbering": null,
+      "description": "Checks beyond CIS such as AKS, Container Registry, Redis, Service Bus, Event Hubs, Azure AI services, Application Gateway and subscription role assignments."
+    },
+    "entra-review": {
+      "cloud": "entra",
+      "title": "CloudReview Entra ID review",
+      "cis": false,
+      "version": "2.0.0",
+      "reference_numbering": null,
+      "description": "Opt in tenant review with --entra. Conditional Access, guests and external access, dynamic groups, privileged roles, applications and consent, authentication methods and federation. Includes the identity section of CIS Azure Foundations."
     }
   }
 }

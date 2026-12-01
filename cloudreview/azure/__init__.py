@@ -5,13 +5,10 @@ from __future__ import annotations
 import logging
 
 from ..engine import ERROR, ERRORS, CallError, Finding, run_checks, select_checks
-from . import checks_foundations, checks_services  # noqa: F401
+from . import checks_extended, checks_foundations, checks_services  # noqa: F401
 from .client import AzureContext, HttpGetClient, endpoint_url
 
 log = logging.getLogger("cloudreview")
-
-GRAPH_KEYS = {"graph_security_defaults", "graph_authorization_policy", "graph_conditional_access"}
-
 
 def make_credential(auth: str, tenant_id: str | None):
     """Build an azure-identity credential. All options only request tokens, they
@@ -49,13 +46,12 @@ def _pick_subscriptions(all_subs, wanted, excluded):
 
 
 def run_azure(cfg: dict, benchmarks: set[str], http: HttpGetClient | None = None):
-    checks = select_checks("azure", benchmarks)
-    if not cfg.get("include_entra_checks", True):
-        checks = [c for c in checks if not set(c.calls) & GRAPH_KEYS]
+    checks = select_checks("azure", benchmarks, cfg)
     findings, scopes = [], []
     try:
         if http is None:
-            http = HttpGetClient(make_credential(cfg.get("auth", "cli"), cfg.get("tenant_id") or None))
+            http = HttpGetClient(make_credential(cfg.get("auth", "cli"), cfg.get("tenant_id") or None),
+                                 allow_keyvault=bool(cfg.get("keyvault_items")))
         listing = http.get(endpoint_url("subscriptions"), "subscriptions")
         all_subs = listing.get("value", [])
         nxt = listing.get("nextLink")

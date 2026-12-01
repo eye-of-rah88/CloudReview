@@ -1,0 +1,392 @@
+{
+  "pack_format": 1,
+  "benchmark": "azure-extended",
+  "version": "2.0.0",
+  "title": "CloudReview Azure extended rules",
+  "source": "CloudReview. Not CIS content.",
+  "rules": [
+    {
+      "id": "azure.acr.admin_user_disabled",
+      "cloud": "azure",
+      "service": "Container Registry",
+      "title": "Container registries have the admin user disabled",
+      "severity": "high",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.ContainerRegistry/registries",
+        "api_version": "2026-11-01",
+        "rbac_action": "Microsoft.ContainerRegistry/registries/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.adminUserEnabled",
+        "op": "falsy"
+      },
+      "remediation": "Disable the admin user and use Entra ID identities with AcrPull or AcrPush.",
+      "show": [
+        "properties.adminUserEnabled"
+      ]
+    },
+    {
+      "id": "azure.acr.no_anonymous_pull",
+      "cloud": "azure",
+      "service": "Container Registry",
+      "title": "Container registries do not allow anonymous pull",
+      "severity": "high",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.ContainerRegistry/registries",
+        "api_version": "2026-11-01",
+        "rbac_action": "Microsoft.ContainerRegistry/registries/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.anonymousPullEnabled",
+        "op": "falsy"
+      },
+      "remediation": "Turn off anonymous pull.",
+      "show": [
+        "properties.anonymousPullEnabled"
+      ]
+    },
+    {
+      "id": "azure.acr.public_network_disabled",
+      "cloud": "azure",
+      "service": "Container Registry",
+      "title": "Container registries are not open to the internet",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.ContainerRegistry/registries",
+        "api_version": "2026-11-01",
+        "rbac_action": "Microsoft.ContainerRegistry/registries/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "any": [
+          {
+            "path": "properties.publicNetworkAccess",
+            "op": "equals",
+            "value": "Disabled"
+          },
+          {
+            "path": "properties.networkRuleSet.defaultAction",
+            "op": "equals",
+            "value": "Deny"
+          }
+        ]
+      },
+      "remediation": "Disable public network access or set the firewall default action to Deny (Premium tier).",
+      "show": [
+        "properties.publicNetworkAccess"
+      ]
+    },
+    {
+      "id": "azure.redis.tls_only",
+      "cloud": "azure",
+      "service": "Redis",
+      "title": "Azure Cache for Redis allows only TLS 1.2 connections",
+      "severity": "high",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Cache/redis",
+        "api_version": "2024-11-01",
+        "rbac_action": "Microsoft.Cache/redis/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "all": [
+          {
+            "path": "properties.enableNonSslPort",
+            "op": "falsy"
+          },
+          {
+            "path": "properties.minimumTlsVersion",
+            "op": "in",
+            "value": [
+              "1.2",
+              "1.3"
+            ]
+          }
+        ]
+      },
+      "remediation": "Turn off the non TLS port and set the minimum TLS version to 1.2.",
+      "show": [
+        "properties.enableNonSslPort",
+        "properties.minimumTlsVersion"
+      ]
+    },
+    {
+      "id": "azure.redis.entra_auth",
+      "cloud": "azure",
+      "service": "Redis",
+      "title": "Azure Cache for Redis access keys are disabled in favour of Entra ID",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Cache/redis",
+        "api_version": "2024-11-01",
+        "rbac_action": "Microsoft.Cache/redis/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.disableAccessKeyAuthentication",
+        "op": "truthy"
+      },
+      "remediation": "Use Entra ID authentication and disable access key authentication.",
+      "show": [
+        "properties.publicNetworkAccess"
+      ]
+    },
+    {
+      "id": "azure.servicebus.local_auth_disabled",
+      "cloud": "azure",
+      "service": "Service Bus",
+      "title": "Service Bus namespaces disable SAS key authentication",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.ServiceBus/namespaces",
+        "api_version": "2026-01-01",
+        "rbac_action": "Microsoft.ServiceBus/namespaces/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.disableLocalAuth",
+        "op": "truthy"
+      },
+      "remediation": "Set disableLocalAuth to true and grant access with Entra ID roles.",
+      "show": [
+        "properties.minimumTlsVersion"
+      ]
+    },
+    {
+      "id": "azure.eventhub.local_auth_disabled",
+      "cloud": "azure",
+      "service": "Event Hubs",
+      "title": "Event Hubs namespaces disable SAS key authentication",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.EventHub/namespaces",
+        "api_version": "2026-01-01",
+        "rbac_action": "Microsoft.EventHub/namespaces/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.disableLocalAuth",
+        "op": "truthy"
+      },
+      "remediation": "Set disableLocalAuth to true and grant access with Entra ID roles.",
+      "show": [
+        "properties.minimumTlsVersion"
+      ]
+    },
+    {
+      "id": "azure.ai.local_auth_disabled",
+      "cloud": "azure",
+      "service": "Azure AI services",
+      "title": "Azure AI services (including Azure OpenAI) disable API key authentication",
+      "severity": "high",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.CognitiveServices/accounts",
+        "api_version": "2026-11-01",
+        "rbac_action": "Microsoft.CognitiveServices/accounts/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.disableLocalAuth",
+        "op": "truthy"
+      },
+      "remediation": "Set disableLocalAuth to true and use Entra ID. Leaked API keys give direct model and data access.",
+      "show": [
+        "kind"
+      ]
+    },
+    {
+      "id": "azure.ai.network_restricted",
+      "cloud": "azure",
+      "service": "Azure AI services",
+      "title": "Azure AI services are not open to the whole internet",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.CognitiveServices/accounts",
+        "api_version": "2026-11-01",
+        "rbac_action": "Microsoft.CognitiveServices/accounts/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "any": [
+          {
+            "path": "properties.publicNetworkAccess",
+            "op": "equals",
+            "value": "Disabled"
+          },
+          {
+            "path": "properties.networkAcls.defaultAction",
+            "op": "equals",
+            "value": "Deny"
+          }
+        ]
+      },
+      "remediation": "Disable public network access or restrict the firewall to selected networks.",
+      "show": [
+        "kind",
+        "properties.publicNetworkAccess"
+      ]
+    },
+    {
+      "id": "azure.network.no_basic_public_ip",
+      "cloud": "azure",
+      "service": "Networking",
+      "title": "No Basic SKU public IP addresses remain",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Network/publicIPAddresses",
+        "api_version": "2026-05-01",
+        "rbac_action": "Microsoft.Network/publicIPAddresses/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "sku.name",
+        "op": "not_equals",
+        "value": "Basic"
+      },
+      "remediation": "Upgrade Basic public IPs to Standard. Basic SKU public IPs are retired and open by default.",
+      "show": [
+        "properties.ipAddress"
+      ]
+    },
+    {
+      "id": "azure.network.nic_ip_forwarding",
+      "cloud": "azure",
+      "service": "Networking",
+      "title": "Network interfaces with IP forwarding are known appliances",
+      "severity": "low",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Network/networkInterfaces",
+        "api_version": "2026-05-01",
+        "rbac_action": "Microsoft.Network/networkInterfaces/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.enableIPForwarding",
+        "op": "falsy"
+      },
+      "remediation": "Turn off IP forwarding unless the VM is a network appliance.",
+      "manual": true
+    },
+    {
+      "id": "azure.vm.linux_ssh_keys_only",
+      "cloud": "azure",
+      "service": "Virtual machines",
+      "title": "Linux VMs disable password authentication",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Compute/virtualMachines",
+        "api_version": "2026-04-01",
+        "rbac_action": "Microsoft.Compute/virtualMachines/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.osProfile.linuxConfiguration.disablePasswordAuthentication",
+        "op": "truthy"
+      },
+      "remediation": "Use SSH keys or Entra ID login and disable password authentication.",
+      "where": {
+        "path": "properties.osProfile.linuxConfiguration",
+        "op": "exists"
+      }
+    },
+    {
+      "id": "azure.appservice.client_certificates",
+      "cloud": "azure",
+      "service": "App Service",
+      "title": "App Service apps that need it require client certificates",
+      "severity": "low",
+      "benchmarks": [
+        [
+          "azure-extended",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Web/sites",
+        "api_version": "2025-05-01",
+        "rbac_action": "Microsoft.Web/sites/Read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.clientCertEnabled",
+        "op": "truthy"
+      },
+      "remediation": "Turn on incoming client certificates where callers can present them.",
+      "manual": true
+    }
+  ]
+}

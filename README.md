@@ -1,11 +1,14 @@
 # CloudReview
 
-A read only security review tool for AWS and Azure, mapped to the CIS benchmarks.
+A read only security review tool for AWS, Azure and Microsoft Entra ID, mapped to the CIS benchmarks.
 
-* 164 checks across CIS AWS Foundations 7.1.0, AWS Compute, Database and Storage Services, and CIS Microsoft Azure Foundations 7.0.0, Compute, Database and Storage Services
+* 301 checks. 124 for AWS, 133 for Azure and 44 for Entra ID, covering the CIS Foundations, Compute, Database and Storage benchmarks for both clouds plus extended checks that go beyond CIS
+* An opt in Entra ID review covering Conditional Access, guest and external access, dynamic group membership rules, privileged roles, PIM and app consent
+* Attack path mapping. The findings are joined into likely attack chains with MITRE ATT&CK techniques and the fixes that break each one
+* Check packs. New CIS versions and new checks can be added as reviewed JSON packs that are hash checked and must be approved before they run
 * Strictly read only. Every API call is declared per check and anything else is blocked in code
 * Easy scoping by AWS account, AWS region, Azure subscription and resource group
-* Choose which benchmarks to include, and check the CIS website for newer versions
+* Choose which benchmarks to include, pin a benchmark version, and check for newer versions
 * Self contained HTML report plus JSON and CSV
 * Clear error logging. Every failure records the check, account or subscription, region, API call, error code, request ID and a fix hint, in `errors.json`, `run.log` and the report
 * Two dependencies only, both official vendor SDKs
@@ -20,7 +23,7 @@ python -m cloudreview init
 python -m cloudreview run --config scope.toml
 ```
 
-Then open `output/cloudreview-<date>/report.html`.
+Then open `output/cloudreview-<date>/report.html`. Python 3.11 or newer is needed.
 
 ## Documents
 
@@ -29,7 +32,7 @@ Then open `output/cloudreview-<date>/report.html`.
 | [docs/CLIENT_GUIDE.md](docs/CLIENT_GUIDE.md) | The person running the tool. What it does, what it checks and how to run it |
 | [docs/CHECKS.md](docs/CHECKS.md) | Every check, the exact API calls it makes and the equivalent AWS CLI or Azure CLI command |
 | [docs/REVIEWER_NOTES.md](docs/REVIEWER_NOTES.md) | Code reviewers. How read only is enforced, dependencies and network traffic |
-| [policies/](policies/) | Least privilege AWS IAM policy and Azure custom role, generated from the code |
+| [policies/](policies/) | Least privilege AWS IAM policy, Azure custom role and Entra Graph permissions, generated from the code. Versions that include the opt in checks are alongside |
 
 ## Commands
 
@@ -39,10 +42,16 @@ Then open `output/cloudreview-<date>/report.html`.
 | `python -m cloudreview init` | Create `scope.toml` from the example |
 | `python -m cloudreview benchmarks` | List benchmarks and how many checks each has |
 | `python -m cloudreview benchmarks --choose` | Pick benchmarks from a menu and save the choice |
-| `python -m cloudreview benchmarks --check-updates` | Compare with the versions on the CIS website |
+| `python -m cloudreview benchmarks --check-updates` | Compare with the versions on the CIS website and the pack index |
+| `python -m cloudreview benchmarks --packs` | List installed check packs and which one is active |
+| `python -m cloudreview benchmarks --download <benchmark> <version>` | Download a pack into `packs/pending` after checking its hash |
+| `python -m cloudreview benchmarks --install-pack <file>` | Add a pack file you were sent into `packs/pending` |
+| `python -m cloudreview benchmarks --approve <benchmark> <version>` | Show what a pending pack contains and approve it so it can run |
+| `python -m cloudreview attack-paths <run folder>` | Rebuild the attack path map from an earlier run |
 | `python -m cloudreview checks` | List every check |
 | `python -m cloudreview permissions aws` | Print the least privilege IAM policy |
 | `python -m cloudreview permissions azure` | Print the least privilege Azure custom role |
+| `python -m cloudreview permissions entra` | Print the Microsoft Graph permissions for the Entra review |
 | `python -m cloudreview docs` | Regenerate `docs/CHECKS.md` and the policy files after changing checks |
 
 Run any command with `--help` for its options.
@@ -56,8 +65,11 @@ python -m cloudreview run --cloud aws --aws-profile prod --regions eu-west-2,eu-
 # Several AWS accounts through a read only role
 python -m cloudreview run --cloud aws --aws-profile audit --aws-role CloudReviewReadOnly --aws-accounts 111111111111,222222222222
 
-# Two Azure subscriptions by name, skipping the Entra ID tenant checks
-python -m cloudreview run --cloud azure --subscriptions "Production,Shared Services" --no-entra
+# Two Azure subscriptions by name, plus the Entra ID tenant review
+python -m cloudreview run --cloud azure --subscriptions "Production,Shared Services" --entra
+
+# Everything, including Key Vault expiry and secret scanning
+python -m cloudreview run --entra --keyvault-items --scan-secrets
 
 # Only the storage benchmarks
 python -m cloudreview run --benchmarks aws-storage,azure-storage
@@ -97,10 +109,12 @@ Or create the tighter custom role first, after replacing `<subscription-id>` in 
 az role definition create --role-definition @policies/azure-cloudreview-readonly-role.json
 ```
 
-For the Entra ID tenant checks the account also needs the Global Reader directory role, or `Policy.Read.All` for a service principal.
+For the Entra ID review (`--entra`) a user account also needs the Global Reader directory role. A service principal needs the Graph application permissions in `policies/entra-graph-permissions.txt`.
+
+The opt in Key Vault item checks need the data actions in `policies/azure-cloudreview-readonly-role-with-keyvault-items.json`.
 
 ## Adding or updating checks
 
-Checks live in `cloudreview/aws/checks_*.py` and `cloudreview/azure/checks_*.py`. Each one is a short function with an `@check` decorator that declares its title, severity, CIS mapping and the exact API calls it may use. After a change, run `python -m cloudreview docs` and `python -m pytest -q`.
+Checks live in `cloudreview/aws/checks_*.py`, `cloudreview/azure/checks_*.py` and `cloudreview/entra/checks_entra.py`. Each one is a short function with an `@check` decorator that declares its title, severity, benchmark mapping and the exact API calls it may use. After a change, run `python -m cloudreview docs` and `python -m pytest -q`.
 
-When CIS publishes a new benchmark version, update `cloudreview/benchmarks.json` and adjust the affected checks.
+When CIS publishes a new benchmark version, add a pack at `packs/<benchmark>/<version>.json`. It maps existing checks to the new numbers, lists the manual recommendations and can add declarative rules for anything new. The format and the limits on rules are described at the top of `cloudreview/rules.py`. Maintainers then run `python -m cloudreview benchmarks --publish-packs` to refresh `packs/index.json` and the trusted hashes.

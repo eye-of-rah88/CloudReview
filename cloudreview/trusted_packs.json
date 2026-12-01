@@ -1,0 +1,10 @@
+{
+  "_note": "Hashes of the check packs shipped with this release. Written by 'benchmarks --publish-packs'. Part of the reviewed code.",
+  "sha256": {
+    "aws-extended/2.0.0": "a5fe9eb7424fb06a03f75157a9ea1443c297df94201085a1049853f445627830",
+    "aws-foundations/5.0.0": "cf60f45f025e4c7c9ecb288292f6f8a9050d1a3be8d4b390665223c2f57d6a06",
+    "aws-foundations/6.0.0": "eaa13b3b24566df7bda61bb6911062cdb286183e3d8964e0e11dc97d3962d1ce",
+    "azure-extended/2.0.0": "364eaa4202d7545a5fcdcf79476f33bfcc9ea6976e8280dc09f94e1ffe9cc8ca",
+    "azure-foundations/5.0.0": "d1e2a4e2924e2bcaca667c97c83ee8ee592f2fea5ce9945adcc9bc8f669a0586"
+  }
+}

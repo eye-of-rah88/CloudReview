@@ -27,6 +27,9 @@ log = logging.getLogger("cloudreview")
 ARM = "https://management.azure.com"
 GRAPH = "https://graph.microsoft.com"
 ALLOWED_HOSTS = {urllib.parse.urlparse(ARM).netloc, urllib.parse.urlparse(GRAPH).netloc}
+# Key Vault data plane hosts (<vault>.vault.azure.net) are allowed only when keyvault_items is turned on.
+KEYVAULT_SUFFIX = ".vault.azure.net"
+KEYVAULT_SCOPE_BASE = "https://vault.azure.net"
 
 # key: (base, path template, api-version or None, description)
 ENDPOINTS = {
@@ -64,9 +67,40 @@ ENDPOINTS = {
     "subscription_diagnostics": (ARM, "/subscriptions/{sub}/providers/Microsoft.Insights/diagnosticSettings", "2021-05-01-preview", "Subscription activity log diagnostic settings"),
     "resource_diagnostics": (ARM, "{id}/providers/Microsoft.Insights/diagnosticSettings", "2021-05-01-preview", "Diagnostic settings of a resource"),
     "role_definitions": (ARM, "/subscriptions/{sub}/providers/Microsoft.Authorization/roleDefinitions", "2022-04-01", "Role definitions"),
+    "aks_clusters": (ARM, "/subscriptions/{sub}/providers/Microsoft.ContainerService/managedClusters", "2026-09-01", "List AKS clusters"),
+    "role_assignments": (ARM, "/subscriptions/{sub}/providers/Microsoft.Authorization/roleAssignments?$filter=atScope()", "2022-04-01", "Role assignments at subscription scope and above"),
+    "virtual_networks": (ARM, "/subscriptions/{sub}/providers/Microsoft.Network/virtualNetworks", "2026-05-01", "List virtual networks and subnets"),
+    "web_auth_v2": (ARM, "{id}/config/authsettingsV2", "2025-05-01", "App Service authentication settings (names of settings only, no secret values)"),
+    "subscription_tenant_policy": (ARM, "/providers/Microsoft.Subscription/policies/default", "2021-10-01", "Tenant policy for moving subscriptions in and out of the tenant"),
+    # Key Vault data plane. Only used when keyvault_items = true. Lists item metadata (names, dates,
+    # enabled state). The list operations never return secret values or private key material.
+    "kv_keys": ("", "{vault}/keys", "2026-04-01", "Key Vault keys (metadata only)"),
+    "kv_secrets": ("", "{vault}/secrets", "2026-04-01", "Key Vault secrets (metadata only, never values)"),
+    "kv_certificates": ("", "{vault}/certificates", "2026-04-01", "Key Vault certificates (metadata only)"),
+    # Microsoft Graph v1.0. Only used by the opt in Entra ID review (--entra). Paths checked against
+    # the Microsoft Graph v1.0 OpenAPI description (github.com/microsoftgraph/msgraph-metadata).
+    "graph_organization": (GRAPH, "/v1.0/organization?$select=id,displayName,onPremisesSyncEnabled,verifiedDomains", None, "Tenant ID, name and whether directory sync is on"),
     "graph_security_defaults": (GRAPH, "/v1.0/policies/identitySecurityDefaultsEnforcementPolicy", None, "Entra ID security defaults state"),
-    "graph_authorization_policy": (GRAPH, "/v1.0/policies/authorizationPolicy", None, "Entra ID tenant wide user settings"),
+    "graph_authorization_policy": (GRAPH, "/v1.0/policies/authorizationPolicy", None, "Entra ID tenant wide user and guest settings"),
     "graph_conditional_access": (GRAPH, "/v1.0/identity/conditionalAccess/policies", None, "Conditional Access policies"),
+    "graph_named_locations": (GRAPH, "/v1.0/identity/conditionalAccess/namedLocations", None, "Conditional Access named locations"),
+    "graph_cross_tenant_default": (GRAPH, "/v1.0/policies/crossTenantAccessPolicy/default", None, "Default cross tenant access settings"),
+    "graph_admin_consent_policy": (GRAPH, "/v1.0/policies/adminConsentRequestPolicy", None, "Admin consent request workflow settings"),
+    "graph_auth_methods_policy": (GRAPH, "/v1.0/policies/authenticationMethodsPolicy", None, "Authentication methods policy"),
+    "graph_device_registration": (GRAPH, "/v1.0/policies/deviceRegistrationPolicy", None, "Device join and registration policy"),
+    "graph_group_settings": (GRAPH, "/v1.0/groupSettings", None, "Tenant directory settings (group creation, password protection, lockout)"),
+    "graph_dynamic_groups": (GRAPH, "/v1.0/groups?$filter=groupTypes/any(c:c%20eq%20'DynamicMembership')&$select=id,displayName,membershipRule,membershipRuleProcessingState,securityEnabled,mailEnabled,groupTypes", None, "Dynamic membership groups and their rules"),
+    "graph_role_definitions": (GRAPH, "/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,isBuiltIn,isPrivileged,templateId", None, "Directory role definitions"),
+    "graph_role_assignments": (GRAPH, "/v1.0/roleManagement/directory/roleAssignments?$select=id,principalId,roleDefinitionId,directoryScopeId", None, "Active directory role assignments"),
+    "graph_role_eligibility": (GRAPH, "/v1.0/roleManagement/directory/roleEligibilityScheduleInstances", None, "Eligible (PIM) directory role assignments"),
+    "graph_directory_object": (GRAPH, "/v1.0/directoryObjects/{id}", None, "One role holder (user, group or service principal)"),
+    "graph_applications": (GRAPH, "/v1.0/applications?$select=id,appId,displayName,signInAudience,passwordCredentials,keyCredentials,createdDateTime", None, "App registrations and the dates of their credentials (never the secret values)"),
+    "graph_service_principals": (GRAPH, "/v1.0/servicePrincipals?$select=id,appId,displayName,servicePrincipalType,appOwnerOrganizationId,accountEnabled,appRoles,passwordCredentials,keyCredentials", None, "Enterprise applications (service principals)"),
+    "graph_app_role_assigned_to": (GRAPH, "/v1.0/servicePrincipals/{id}/appRoleAssignedTo", None, "Application permissions granted on an API such as Microsoft Graph"),
+    "graph_oauth2_grants": (GRAPH, "/v1.0/oauth2PermissionGrants", None, "Delegated permission grants (user and admin consent)"),
+    "graph_guests": (GRAPH, "/v1.0/users?$filter=userType%20eq%20'Guest'&$select=id,displayName,userPrincipalName,accountEnabled,createdDateTime,externalUserState,externalUserStateChangeDateTime", None, "Guest user accounts"),
+    "graph_user_registration": (GRAPH, "/v1.0/reports/authenticationMethods/userRegistrationDetails", None, "Which users have registered MFA methods"),
+    "graph_domains": (GRAPH, "/v1.0/domains", None, "Tenant domains and whether they are federated"),
 }
 
 
@@ -85,13 +119,19 @@ class ReadOnlyViolation(Exception):
 class HttpGetClient:
     """Minimal GET only HTTPS client using the Python standard library."""
 
-    def __init__(self, credential, timeout=60):
+    def __init__(self, credential, timeout=60, allow_keyvault=False):
         self.credential = credential
         self.timeout = timeout
+        self.allow_keyvault = allow_keyvault
         self._tokens = {}
 
+    def _allowed(self, host: str) -> bool:
+        if host in ALLOWED_HOSTS:
+            return True
+        return self.allow_keyvault and host.endswith(KEYVAULT_SUFFIX) and host.count(".") == 3
+
     def _token(self, base: str) -> str:
-        scope = base + "/.default"
+        scope = (KEYVAULT_SCOPE_BASE if base.endswith(KEYVAULT_SUFFIX) else base) + "/.default"
         tok = self._tokens.get(scope)
         if not tok or tok.expires_on - 120 < time.time():
             try:
@@ -106,7 +146,7 @@ class HttpGetClient:
 
     def get(self, url: str, key: str = "") -> dict:
         parsed = urllib.parse.urlparse(url)
-        if parsed.scheme != "https" or parsed.netloc not in ALLOWED_HOSTS:
+        if parsed.scheme != "https" or not self._allowed(parsed.netloc):
             raise ReadOnlyViolation(f"refused request to non allowlisted host {parsed.netloc}")
         base = f"https://{parsed.netloc}"
         call = key or parsed.path
@@ -169,8 +209,10 @@ def azure_hint(status: int, code: str, key: str, host: str) -> str:
     if status == 401:
         return "The access token was rejected. Sign in again, and check tenant_id matches the subscription's tenant."
     if status == 403 and "graph" in host:
-        return ("Reading Entra ID policies needs the Global Reader directory role, or Policy.Read.All for a "
-                "service principal. Or skip these checks with --no-entra.")
+        from ..permissions import GRAPH_PERMISSIONS
+        return ("The Entra ID review needs the Global Reader directory role, or for a service principal the Graph "
+                f"application permission {GRAPH_PERMISSIONS.get(key, 'listed in docs/CHECKS.md')}. "
+                "Some reports also need an Entra ID P1 or P2 licence.")
     if status == 403:
         from ..permissions import AZURE_ACTIONS
         action = AZURE_ACTIONS.get(key, "")

@@ -39,6 +39,8 @@ class Check:
     remediation: str
     func: Callable
     manual: bool = False
+    opt_in: str = ""   # name of the scope setting that must be true before this check runs
+    origin: str = "code"
 
 
 @dataclass
@@ -58,7 +60,7 @@ REGISTRY: dict[str, Check] = {}
 
 
 def check(*, id, cloud, service, title, severity, benchmarks, calls,
-          rationale="", remediation="", manual=False):
+          rationale="", remediation="", manual=False, opt_in=""):
     if severity not in SEVERITIES:
         raise ValueError(f"bad severity for {id}")
 
@@ -68,7 +70,7 @@ def check(*, id, cloud, service, title, severity, benchmarks, calls,
         REGISTRY[id] = Check(id=id, cloud=cloud, service=service, title=title,
                              severity=severity, benchmarks=list(benchmarks),
                              calls=list(calls), rationale=rationale,
-                             remediation=remediation, func=func, manual=manual)
+                             remediation=remediation, func=func, manual=manual, opt_in=opt_in)
         return func
     return wrap
 
@@ -131,10 +133,15 @@ def warn_handled(ctx, exc: "CallError"):
 
 
 
-def select_checks(cloud: str, selected_benchmarks: set[str]) -> list[Check]:
+def select_checks(cloud: str, selected_benchmarks: set[str], options: dict | None = None) -> list[Check]:
+    """Checks for one cloud in the selected benchmarks. Opt in checks are left out unless their
+    setting is true in options, so their API calls are not even allowlisted."""
+    options = options or {}
     out = []
     for c in REGISTRY.values():
         if c.cloud != cloud:
+            continue
+        if c.opt_in and not options.get(c.opt_in):
             continue
         if any(b in selected_benchmarks for b, _ in c.benchmarks):
             out.append(c)

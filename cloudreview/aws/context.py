@@ -69,8 +69,8 @@ THROTTLE_CODES = {"Throttling", "ThrottlingException", "TooManyRequestsException
 
 
 def aws_hint(code: str, call: str) -> str:
-    from ..permissions import IAM_ACTION_OVERRIDES
-    action = IAM_ACTION_OVERRIDES.get(call, call)
+    from ..permissions import iam_action
+    action = iam_action(call) if ":" in call else call
     if code in ACCESS_CODES:
         return (f"The identity is missing {action}. Add it (see policies/aws-cloudreview-readonly-policy.json "
                 "or attach SecurityAudit). An SCP, permissions boundary or resource policy can also deny it.")
