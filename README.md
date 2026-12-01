@@ -23,12 +23,13 @@ python -m cloudreview init
 python -m cloudreview run --config scope.toml
 ```
 
-Then open `output/cloudreview-<date>/report.html`. Python 3.11 or newer is needed.
+Then open `output/cloudreview-<date>-<time>/report.html`. For the full setup, including access and sign in for each cloud, follow [docs/HOW_TO.md](docs/HOW_TO.md). Python 3.11 or newer is needed.
 
 ## Documents
 
 | Document | For |
 |---|---|
+| [docs/HOW_TO.md](docs/HOW_TO.md) | Step by step setup for AWS, Azure and Entra ID. Access, sign in, scope, running and troubleshooting |
 | [docs/CLIENT_GUIDE.md](docs/CLIENT_GUIDE.md) | The person running the tool. What it does, what it checks and how to run it |
 | [docs/CHECKS.md](docs/CHECKS.md) | Every check, the exact API calls it makes and the equivalent AWS CLI or Azure CLI command |
 | [docs/REVIEWER_NOTES.md](docs/REVIEWER_NOTES.md) | Code reviewers. How read only is enforced, dependencies and network traffic |
