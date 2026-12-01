@@ -1,0 +1,211 @@
+{
+  "pack_format": 1,
+  "benchmark": "aws-extended",
+  "version": "2.0.0",
+  "title": "CloudReview AWS extended rules",
+  "source": "CloudReview. Not CIS content.",
+  "rules": [
+    {
+      "id": "aws.ecr.immutable_tags",
+      "cloud": "aws",
+      "service": "ECR",
+      "title": "ECR repositories use immutable image tags",
+      "severity": "low",
+      "benchmarks": [
+        [
+          "aws-extended",
+          null
+        ]
+      ],
+      "source": {
+        "call": "ecr:DescribeRepositories",
+        "items": "repositories"
+      },
+      "resource": "repositoryName",
+      "pass_when": {
+        "path": "imageTagMutability",
+        "op": "in",
+        "value": [
+          "IMMUTABLE",
+          "IMMUTABLE_WITH_EXCLUSION"
+        ]
+      },
+      "remediation": "Set tag mutability to IMMUTABLE so a pushed tag cannot be overwritten with a malicious image.",
+      "show": [
+        "imageTagMutability"
+      ]
+    },
+    {
+      "id": "aws.secretsmanager.rotation",
+      "cloud": "aws",
+      "service": "Secrets Manager",
+      "title": "Secrets Manager secrets rotate automatically",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "aws-extended",
+          null
+        ]
+      ],
+      "source": {
+        "call": "secretsmanager:ListSecrets",
+        "items": "SecretList"
+      },
+      "resource": "Name",
+      "pass_when": {
+        "path": "RotationEnabled",
+        "op": "truthy"
+      },
+      "remediation": "Turn on automatic rotation with a rotation function or managed rotation.",
+      "show": [
+        "LastRotatedDate"
+      ]
+    },
+    {
+      "id": "aws.ec2.subnet_no_auto_public_ip",
+      "cloud": "aws",
+      "service": "VPC",
+      "title": "Subnets do not give new instances public IP addresses automatically",
+      "severity": "low",
+      "benchmarks": [
+        [
+          "aws-extended",
+          null
+        ]
+      ],
+      "source": {
+        "call": "ec2:DescribeSubnets",
+        "items": "Subnets"
+      },
+      "resource": "SubnetId",
+      "pass_when": {
+        "path": "MapPublicIpOnLaunch",
+        "op": "falsy"
+      },
+      "remediation": "Turn off auto assign public IPv4 address on the subnet, and assign public addresses only where needed.",
+      "show": [
+        "VpcId",
+        "DefaultForAz"
+      ]
+    },
+    {
+      "id": "aws.ebs.snapshots_encrypted",
+      "cloud": "aws",
+      "service": "EBS",
+      "title": "EBS snapshots owned by the account are encrypted",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "aws-extended",
+          null
+        ]
+      ],
+      "source": {
+        "call": "ec2:DescribeSnapshots",
+        "params": {
+          "OwnerIds": [
+            "self"
+          ]
+        },
+        "items": "Snapshots"
+      },
+      "resource": "SnapshotId",
+      "pass_when": {
+        "path": "Encrypted",
+        "op": "truthy"
+      },
+      "remediation": "Copy the snapshot with encryption on and delete the unencrypted copy.",
+      "show": [
+        "VolumeId"
+      ]
+    },
+    {
+      "id": "aws.backup.vault_lock",
+      "cloud": "aws",
+      "service": "Backup",
+      "title": "AWS Backup vaults use Vault Lock",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "aws-extended",
+          null
+        ]
+      ],
+      "source": {
+        "call": "backup:ListBackupVaults",
+        "items": "BackupVaultList"
+      },
+      "resource": "BackupVaultName",
+      "pass_when": {
+        "path": "Locked",
+        "op": "truthy"
+      },
+      "remediation": "Turn on Vault Lock in compliance mode so backups cannot be deleted by an attacker with admin rights.",
+      "show": [
+        "VaultType"
+      ]
+    },
+    {
+      "id": "aws.elasticache.redis_auth",
+      "cloud": "aws",
+      "service": "ElastiCache",
+      "title": "ElastiCache Redis and Valkey groups require authentication",
+      "severity": "high",
+      "benchmarks": [
+        [
+          "aws-extended",
+          null
+        ]
+      ],
+      "source": {
+        "call": "elasticache:DescribeReplicationGroups",
+        "items": "ReplicationGroups"
+      },
+      "resource": "ReplicationGroupId",
+      "pass_when": {
+        "any": [
+          {
+            "path": "AuthTokenEnabled",
+            "op": "truthy"
+          },
+          {
+            "path": "UserGroupIds",
+            "op": "length_gte",
+            "value": 1
+          }
+        ]
+      },
+      "remediation": "Turn on AUTH or role based access control with user groups.",
+      "show": [
+        "Engine",
+        "TransitEncryptionEnabled"
+      ]
+    },
+    {
+      "id": "aws.rds.cluster_deletion_protection",
+      "cloud": "aws",
+      "service": "RDS",
+      "title": "Aurora and Multi-AZ DB clusters have deletion protection",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "aws-extended",
+          null
+        ]
+      ],
+      "source": {
+        "call": "rds:DescribeDBClusters",
+        "items": "DBClusters"
+      },
+      "resource": "DBClusterIdentifier",
+      "pass_when": {
+        "path": "DeletionProtection",
+        "op": "truthy"
+      },
+      "remediation": "Turn on deletion protection.",
+      "show": [
+        "Engine"
+      ]
+    }
+  ]
+}

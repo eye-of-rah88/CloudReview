@@ -1,5 +1,5 @@
-"""CIS Microsoft Azure Foundations checks: identity, Defender for Cloud, logging,
-networking, Key Vault and access control."""
+"""CIS Microsoft Azure Foundations checks: Defender for Cloud, logging, networking,
+Key Vault and access control. Entra ID tenant checks are in cloudreview/entra."""
 
 from __future__ import annotations
 
@@ -16,104 +16,7 @@ def _p(r):
     return r.get("properties", {}) or {}
 
 
-# Identity (Microsoft Graph, evaluated once per tenant) -------------------------------
-
-def _once_per_tenant(ctx):
-    """Graph checks are tenant wide. Only the first subscription of each tenant runs them."""
-    return getattr(ctx, "is_first_in_tenant", True)
-
-
-@check(id="azure.entra.security_defaults_or_ca", cloud="azure", service="Entra ID",
-       title="Security defaults are enabled, or Conditional Access policies are in force", severity="high",
-       benchmarks=[(FOUNDATIONS, None)],
-       calls=["graph_security_defaults", "graph_conditional_access"],
-       remediation="Enable security defaults, or build Conditional Access policies that require MFA for all users.")
-def security_defaults(ctx):
-    if not _once_per_tenant(ctx):
-        return []
-    sd = ctx.get("graph_security_defaults")
-    if sd.get("isEnabled"):
-        return [(PASS, "tenant", "securityDefaults", "Security defaults are enabled")]
-    pols = ctx.list("graph_conditional_access", scoped=False)
-    on = [p for p in pols if p.get("state") == "enabled"]
-    mfa_all = [p for p in on if "mfa" in ((p.get("grantControls") or {}).get("builtInControls") or [])
-               and "All" in (((p.get("conditions") or {}).get("users") or {}).get("includeUsers") or [])]
-    if mfa_all:
-        return [(PASS, "tenant", "conditionalAccess", f"{len(mfa_all)} enabled policy(ies) require MFA for all users")]
-    if on:
-        return [(MANUAL, "tenant", "conditionalAccess", f"{len(on)} enabled CA policies but none clearly require MFA for all users. Review them.")]
-    return [(FAIL, "tenant", "conditionalAccess", "Security defaults off and no enabled Conditional Access policies")]
-
-
-GUEST_MOST_RESTRICTED = "2af84b1e-32c8-42b7-82bc-daa82404023b"
-GUEST_LIMITED = "10dae51f-b6af-4016-8d66-8c2a99b929b3"
-
-
-def _authz(ctx):
-    return ctx.get("graph_authorization_policy")
-
-
-@check(id="azure.entra.guest_access_restricted", cloud="azure", service="Entra ID",
-       title="Guest user access is restricted to their own directory objects", severity="medium",
-       benchmarks=[(FOUNDATIONS, None)], calls=["graph_authorization_policy"],
-       remediation="External Identities, External collaboration settings, set guest access to the most restricted option.")
-def guest_access(ctx):
-    if not _once_per_tenant(ctx):
-        return []
-    rid = _authz(ctx).get("guestUserRoleId")
-    ok = rid == GUEST_MOST_RESTRICTED
-    label = {GUEST_MOST_RESTRICTED: "restricted", GUEST_LIMITED: "limited"}.get(rid, "same as members")
-    return [(PASS if ok else FAIL, "tenant", "authorizationPolicy", f"Guest access is {label}")]
-
-
-@check(id="azure.entra.guest_invites_restricted", cloud="azure", service="Entra ID",
-       title="Only administrators can invite guest users", severity="medium",
-       benchmarks=[(FOUNDATIONS, None)], calls=["graph_authorization_policy"],
-       remediation="External collaboration settings, allow invites only from users in specific admin roles.")
-def guest_invites(ctx):
-    if not _once_per_tenant(ctx):
-        return []
-    v = _authz(ctx).get("allowInvitesFrom")
-    ok = v in ("adminsAndGuestInviters", "none")
-    return [(PASS if ok else FAIL, "tenant", "authorizationPolicy", f"allowInvitesFrom is {v}")]
-
-
-def _default_perm(ctx, key):
-    return (_authz(ctx).get("defaultUserRolePermissions") or {}).get(key)
-
-
-@check(id="azure.entra.users_cannot_register_apps", cloud="azure", service="Entra ID",
-       title="Users cannot register applications", severity="medium",
-       benchmarks=[(FOUNDATIONS, None)], calls=["graph_authorization_policy"],
-       remediation="User settings, set 'Users can register applications' to No.")
-def register_apps(ctx):
-    if not _once_per_tenant(ctx):
-        return []
-    v = _default_perm(ctx, "allowedToCreateApps")
-    return [(PASS if v is False else FAIL, "tenant", "authorizationPolicy", f"allowedToCreateApps is {v}")]
-
-
-@check(id="azure.entra.users_cannot_create_tenants", cloud="azure", service="Entra ID",
-       title="Non admin users cannot create tenants", severity="low",
-       benchmarks=[(FOUNDATIONS, None)], calls=["graph_authorization_policy"],
-       remediation="User settings, set 'Restrict non-admin users from creating tenants' to Yes.")
-def create_tenants(ctx):
-    if not _once_per_tenant(ctx):
-        return []
-    v = _default_perm(ctx, "allowedToCreateTenants")
-    return [(PASS if v is False else FAIL, "tenant", "authorizationPolicy", f"allowedToCreateTenants is {v}")]
-
-
-@check(id="azure.entra.users_cannot_create_security_groups", cloud="azure", service="Entra ID",
-       title="Users cannot create security groups", severity="low",
-       benchmarks=[(FOUNDATIONS, None)], calls=["graph_authorization_policy"],
-       remediation="Groups, General, set 'Users can create security groups' to No.")
-def create_groups(ctx):
-    if not _once_per_tenant(ctx):
-        return []
-    v = _default_perm(ctx, "allowedToCreateSecurityGroups")
-    return [(PASS if v is False else FAIL, "tenant", "authorizationPolicy", f"allowedToCreateSecurityGroups is {v}")]
-
+# Identity. The Entra ID tenant checks live in cloudreview/entra and only run with --entra.
 
 @check(id="azure.iam.no_custom_owner_roles", cloud="azure", service="Access control",
        title="No custom role grants subscription owner level '*' actions", severity="high",

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from ..engine import ERROR, ERRORS, Finding, run_checks, select_checks
-from . import checks_database, checks_iam, checks_logging, checks_network_compute, checks_storage  # noqa: F401
+from . import checks_database, checks_extended, checks_iam, checks_logging, checks_network_compute, checks_storage  # noqa: F401
 from .context import (AwsContext, to_call_error, assume_role_session, build_allowlist, caller_account,
                       enabled_regions, session_for_profile)
 
@@ -40,7 +40,7 @@ def _setup_error(findings, scope, call, exc, what):
 
 
 def run_aws(cfg: dict, benchmarks: set[str]):
-    checks = select_checks("aws", benchmarks)
+    checks = select_checks("aws", benchmarks, cfg)
     allowed = build_allowlist(checks)
     findings, scopes = [], []
     wanted_accounts = {str(a) for a in cfg.get("account_ids", [])}

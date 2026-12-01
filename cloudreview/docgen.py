@@ -12,7 +12,7 @@ from collections import defaultdict
 
 from .benchmarks import load_catalogue
 from .engine import REGISTRY
-from .permissions import AZURE_ACTIONS, IAM_ACTION_OVERRIDES
+from .permissions import AZURE_ACTIONS, AZURE_DATA_ACTIONS, GRAPH_PERMISSIONS, iam_action
 
 CLI_SERVICE = {"s3": "s3api"}
 GLOBAL_AWS = {"iam", "account", "s3"}
@@ -36,12 +36,25 @@ def aws_cli(call: str) -> str:
 def azure_url(key: str) -> str:
     from .azure.client import ENDPOINTS
     base, path, ver, _ = ENDPOINTS[key]
-    path = path.replace("{sub}", "<subscription-id>").replace("{id}", "<resource-id>")
-    return base + path + (f"?api-version={ver}" if ver else "")
+    path = (path.replace("{sub}", "<subscription-id>").replace("{id}", "<resource-id>")
+            .replace("{vault}", "https://<vault-name>.vault.azure.net"))
+    if ver:
+        path += ("&" if "?" in path else "?") + f"api-version={ver}"
+    return base + path
 
 
 def azure_cli(key: str) -> str:
-    return f'az rest --method get --url "{azure_url(key)}"'
+    # Single quotes stop the shell expanding $select and $filter in Graph URLs.
+    extra = " --resource https://vault.azure.net" if key in AZURE_DATA_ACTIONS else ""
+    return f"az rest --method get{extra} --url '{azure_url(key)}'"
+
+
+def azure_permission(key: str) -> str:
+    if key in AZURE_DATA_ACTIONS:
+        return f"{AZURE_DATA_ACTIONS[key]} (data action)"
+    if key in GRAPH_PERMISSIONS:
+        return f"Graph {GRAPH_PERMISSIONS[key]}"
+    return AZURE_ACTIONS.get(key, "see permissions command")
 
 
 def _refs(c, cat):
@@ -53,7 +66,8 @@ def _refs(c, cat):
 
 
 def generate() -> str:
-    from . import aws, azure  # noqa: F401  (registers checks)
+    from . import aws, azure, entra  # noqa: F401  (registers checks)
+    from .benchmarks import active_packs
     from .azure.client import ENDPOINTS
     cat = load_catalogue()
     lines = [
@@ -66,13 +80,26 @@ def generate() -> str:
         "Each call also shows the equivalent AWS CLI or Azure CLI command, so anyone can repeat the check by hand.",
         "",
         "AWS calls are signed with the credentials you provide and sent to the normal AWS API endpoints.",
-        "Azure calls are plain HTTPS GET requests to `management.azure.com` or `graph.microsoft.com`.",
+        "Azure calls are plain HTTPS GET requests to `management.azure.com`. Entra calls are plain HTTPS GET",
+        "requests to `graph.microsoft.com`. Key Vault item calls go to `<vault>.vault.azure.net` and are only",
+        "made when that option is switched on.",
         "",
-        "CIS numbers shown for AWS Foundations follow the 5.0.0 numbering published by AWS. The other benchmarks",
-        "are mapped by section and title. Confirm numbers against the licensed CIS PDF before quoting them.",
+        "Every AWS call is a Get, List or Describe operation with one exception. Amazon Inspector only offers",
+        "`BatchGetAccountStatus` to read its own status, which is a read but does not follow the naming rule.",
         "",
+        "CIS references come from the check packs in the `packs` folder. The pack in use for each benchmark is",
+        "shown below. References are matched by section and title from public sources, so confirm numbers",
+        "against the licensed CIS PDF before quoting them in a report.",
+        "",
+        "| Benchmark | Pack version | Checks defined in the pack |", "|---|---|---|",
     ]
-    for cloud, heading in (("aws", "AWS"), ("azure", "Azure")):
+    for bm, pack in sorted(active_packs().items()):
+        lines.append(f"| {cat[bm]['title']} | {pack['version']} | {len(pack.get('rules', []))} |")
+    lines += ["",
+              "Checks marked **opt-in** only run when you switch on the named option. Until then their calls",
+              "are not on the allow list, so the tool cannot make them.",
+              ""]
+    for cloud, heading in (("aws", "AWS"), ("azure", "Azure"), ("entra", "Microsoft Entra ID (opt-in with --entra)")):
         checks = sorted((c for c in REGISTRY.values() if c.cloud == cloud), key=lambda c: (c.service, c.id))
         lines += [f"## {heading} ({len(checks)} checks)", ""]
         by_service = defaultdict(list)
@@ -84,18 +111,19 @@ def generate() -> str:
                 lines += [f"#### {c.title}", "",
                           f"* Check ID `{c.id}`",
                           f"* Severity {c.severity}",
+                          *([f"* **Opt-in.** Runs only when `{c.opt_in}` is switched on"] if c.opt_in else []),
+                          *([f"* Defined in {c.origin.replace('pack ', 'the check pack ')}, not in the Python code"] if c.origin != "code" else []),
                           f"* CIS mapping {_refs(c, cat).replace('<br>', ', ')}",
                           f"* How to fix it. {c.remediation}",
                           ""]
                 if cloud == "aws":
                     lines += ["| API call | IAM permission | Equivalent AWS CLI command |", "|---|---|---|"]
                     for call in c.calls:
-                        lines.append(f"| `{call}` | `{IAM_ACTION_OVERRIDES.get(call, call)}` | `{aws_cli(call)}` |")
+                        lines.append(f"| `{call}` | `{iam_action(call)}` | `{aws_cli(call)}` |")
                 else:
                     lines += ["| What it reads | Azure permission | Equivalent Azure CLI command |", "|---|---|---|"]
                     for key in c.calls:
-                        perm = AZURE_ACTIONS.get(key, "Graph Policy.Read.All")
-                        lines.append(f"| {ENDPOINTS[key][3]} | `{perm}` | `{azure_cli(key)}` |")
+                        lines.append(f"| {ENDPOINTS[key][3]} | `{azure_permission(key)}` | `{azure_cli(key)}` |")
                 lines.append("")
     lines += ["## Setup calls made once per run", "",
               "| Cloud | Call | Why | Equivalent command |", "|---|---|---|---|",
@@ -103,5 +131,6 @@ def generate() -> str:
               f"| AWS | `ec2:DescribeRegions` | Lists enabled regions when no region list is given | `{aws_cli('ec2:DescribeRegions')}` |",
               f"| AWS | `sts:AssumeRole` | Only when `assume_role_name` is set, to enter each account | `{aws_cli('sts:AssumeRole')}` |",
               f"| Azure | List subscriptions | Finds the subscriptions in scope | `{azure_cli('subscriptions')}` |",
+              f"| Entra | Read the organisation | Confirms the tenant and whether directory sync is on | `{azure_cli('graph_organization')}` |",
               ""]
     return "\n".join(lines)

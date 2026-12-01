@@ -2,3 +2,5 @@
 __pycache__/
 output/
 scope.toml
+packs/pending/
+packs/APPROVED.json

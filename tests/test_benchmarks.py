@@ -14,7 +14,10 @@ def test_parse_versions():
 def test_check_updates_flags_newer_and_new():
     rows = {r["title"]: r for r in check_updates(clouds=("aws",), fetch=lambda u: PAGE)}
     assert rows["CIS AWS Database Services Benchmark"]["status"] == "NEWER VERSION AVAILABLE"
-    assert rows["CIS Amazon Web Services Foundations Benchmark"]["status"] == "up to date"
+    # The newest shipped pack is 6.0.0, so the 7.1.0 on the CIS site is reported as newer.
+    found = rows["CIS Amazon Web Services Foundations Benchmark"]
+    assert found["status"] == "NEWER VERSION AVAILABLE"
+    assert found["catalogue"] == "6.0.0"
     assert rows["CIS AWS Networking Services Benchmark"]["status"].startswith("new benchmark")
 
 
@@ -22,3 +25,9 @@ def test_selection():
     assert resolve_selection(["aws-foundations"], ["aws", "azure"]) == {"aws-foundations"}
     assert "azure-storage" in resolve_selection(["all"], ["azure"])
     assert not any(k.startswith("aws") for k in resolve_selection(["all"], ["azure"]))
+
+
+def test_check_updates_up_to_date_when_pack_matches():
+    page = PAGE.replace("(7.1.0)", "(6.0.0)")
+    rows = {r["title"]: r for r in check_updates(clouds=("aws",), fetch=lambda u: page)}
+    assert rows["CIS Amazon Web Services Foundations Benchmark"]["status"] == "up to date"

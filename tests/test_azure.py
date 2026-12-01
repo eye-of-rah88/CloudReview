@@ -19,7 +19,7 @@ APP = f"{RG}/providers/Microsoft.Web/sites/app1"
 DATA = {
     "/subscriptions": {"value": [{"subscriptionId": SUB, "displayName": "Prod", "state": "Enabled", "tenantId": "t1"},
                                  {"subscriptionId": "other", "displayName": "Dev", "state": "Enabled", "tenantId": "t1"}]},
-    "Microsoft.Storage/storageAccounts": {"value": [{"id": SA, "name": "sa1", "location": "uksouth", "properties": {
+    "Microsoft.Storage/storageAccounts": {"value": [{"id": SA, "name": "sa1", "kind": "StorageV2", "location": "uksouth", "properties": {
         "supportsHttpsTrafficOnly": True, "minimumTlsVersion": "TLS1_0", "allowBlobPublicAccess": True,
         "networkAcls": {"defaultAction": "Allow", "bypass": "AzureServices"}}}]},
     "sa1/blobServices/default": {"properties": {"deleteRetentionPolicy": {"enabled": True, "days": 7}}},
@@ -34,9 +34,22 @@ DATA = {
                                               {"name": "StorageAccounts", "properties": {"pricingTier": "Standard"}}]},
     "Microsoft.Web/sites": {"value": [{"id": APP, "name": "app1", "location": "uksouth", "properties": {"httpsOnly": False}}]},
     "app1/config/web": {"properties": {"minTlsVersion": "1.2", "ftpsState": "AllAllowed"}},
-    "identitySecurityDefaultsEnforcementPolicy": {"isEnabled": False},
-    "authorizationPolicy": {"guestUserRoleId": "a0b1b346-4d3e-4e8b-98f8-753987be4970", "allowInvitesFrom": "everyone",
-                            "defaultUserRolePermissions": {"allowedToCreateApps": True}},
+    "Microsoft.ContainerRegistry/registries": {"value": [{"id": f"{RG}/providers/Microsoft.ContainerRegistry/registries/acr1",
+                                                          "location": "uksouth", "properties": {"adminUserEnabled": True,
+                                                                                                "anonymousPullEnabled": False}}]},
+    "sa1/fileServices/default": {"properties": {"shareDeleteRetentionPolicy": {"enabled": False},
+                                                "protocolSettings": {"smb": {"versions": "SMB2.1;SMB3.0;SMB3.1.1"}}}},
+    "Microsoft.Authorization/roleDefinitions": {"value": [
+        {"id": "/providers/Microsoft.Authorization/roleDefinitions/r-owner", "properties": {"roleName": "Owner", "type": "BuiltInRole"}},
+        {"id": "/providers/Microsoft.Authorization/roleDefinitions/r-contrib", "properties": {"roleName": "Contributor", "type": "BuiltInRole"}}]},
+    "Microsoft.Authorization/roleAssignments": {"value": [
+        {"properties": {"roleDefinitionId": f"/subscriptions/{SUB}/providers/Microsoft.Authorization/roleDefinitions/r-owner",
+                        "principalId": "mi-1", "principalType": "ServicePrincipal", "scope": f"/subscriptions/{SUB}"}}]},
+    "Microsoft.ContainerService/managedClusters": {"value": [{"id": f"{RG}/providers/Microsoft.ContainerService/managedClusters/aks1",
+                                                              "location": "uksouth", "properties": {"enableRBAC": True}}]},
+    "Microsoft.Network/virtualNetworks": {"value": [{"id": f"{RG}/providers/Microsoft.Network/virtualNetworks/vn1", "location": "uksouth",
+                                                     "properties": {"subnets": [{"name": "app", "id": "vn1/subnets/app", "properties": {}},
+                                                                                {"name": "GatewaySubnet", "id": "gw", "properties": {}}]}}]},
 }
 
 
@@ -96,8 +109,16 @@ def test_detects_known_problems():
     assert any(x.status == "PASS" for x in f["azure.defender.storage"])
     assert any(x.status == "FAIL" for x in f["azure.appservice.https_only"])
     assert any(x.status == "FAIL" for x in f["azure.appservice.ftp_disabled"])
-    assert any(x.status == "FAIL" for x in f["azure.entra.security_defaults_or_ca"])
-    assert any(x.status == "FAIL" for x in f["azure.entra.users_cannot_register_apps"])
+    assert any(x.status == "FAIL" for x in f["azure.acr.admin_user_disabled"])
+    assert any(x.status == "PASS" for x in f["azure.acr.no_anonymous_pull"])
+    assert any(x.status == "FAIL" for x in f["azure.storage.file_share_soft_delete"])
+    assert any(x.status == "FAIL" for x in f["azure.storage.smb_version"])
+    assert any(x.status == "FAIL" for x in f["azure.iam.owner_count"])
+    assert any(x.status == "FAIL" for x in f["azure.iam.privileged_service_principals"])
+    assert any(x.status == "FAIL" for x in f["azure.aks.api_not_public"])
+    assert any(x.status == "FAIL" for x in f["azure.network.subnets_have_nsg"])
+    assert not any(c.startswith(("entra.", "azure.entra.")) for c in f)
+    assert "azure.keyvault.secret_expiry" not in f   # opt in only
 
 
 def test_resource_group_filter():
@@ -105,9 +126,16 @@ def test_resource_group_filter():
     assert not any(SA in x.resource for x in f)
 
 
-def test_no_entra_skips_graph():
-    f, _, http = run({"subscriptions": [SUB], "include_entra_checks": False})
+def test_azure_run_never_calls_graph():
+    f, _, http = run({"subscriptions": [SUB]})
     assert not any("graph.microsoft.com" in u for u in http.urls)
+
+
+def test_keyvault_hosts_only_when_opted_in():
+    with pytest.raises(ReadOnlyViolation):
+        HttpGetClient(credential=None).get("https://myvault.vault.azure.net/secrets?api-version=2026-04-01")
+    assert HttpGetClient(credential=None, allow_keyvault=True)._allowed("myvault.vault.azure.net")
+    assert not HttpGetClient(credential=None, allow_keyvault=True)._allowed("evil.example.vault.azure.net.attacker.com")
 
 
 def test_client_refuses_other_hosts():

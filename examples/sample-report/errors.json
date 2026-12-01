@@ -1,6 +1,48 @@
 [
   {
-    "time": "2026-12-01T12:21:01Z",
+    "time": "2026-12-01T13:25:45Z",
+    "kind": "error",
+    "check_id": "aws.apigateway.logging_and_waf",
+    "cloud": "aws",
+    "scope": "123456789012",
+    "region": "",
+    "call": "",
+    "code": "ModuleNotFoundError",
+    "http_status": null,
+    "request_id": "",
+    "message": "No module named 'openapi_spec_validator'",
+    "hint": "Unexpected error. The full traceback is in run.log."
+  },
+  {
+    "time": "2026-12-01T13:25:46Z",
+    "kind": "error",
+    "check_id": "aws.ec2.account_public_sharing_blocked",
+    "cloud": "aws",
+    "scope": "123456789012",
+    "region": "",
+    "call": "",
+    "code": "NotImplementedError",
+    "http_status": null,
+    "request_id": "",
+    "message": "The get_snapshot_block_public_access_state action has not been implemented",
+    "hint": "Unexpected error. The full traceback is in run.log."
+  },
+  {
+    "time": "2026-12-01T13:25:46Z",
+    "kind": "error",
+    "check_id": "aws.ec2.imds_default_v2",
+    "cloud": "aws",
+    "scope": "123456789012",
+    "region": "",
+    "call": "",
+    "code": "NotImplementedError",
+    "http_status": null,
+    "request_id": "",
+    "message": "The get_instance_metadata_defaults action has not been implemented",
+    "hint": "Unexpected error. The full traceback is in run.log."
+  },
+  {
+    "time": "2026-12-01T13:25:46Z",
     "kind": "error",
     "check_id": "aws.iam.access_analyzer",
     "cloud": "aws",
@@ -12,5 +54,19 @@
     "request_id": "",
     "message": "accessanalyzer:ListAnalyzers failed in eu-west-2. 404. Not yet implemented",
     "hint": ""
+  },
+  {
+    "time": "2026-12-01T13:25:50Z",
+    "kind": "error",
+    "check_id": "aws.ssm.instances_managed",
+    "cloud": "aws",
+    "scope": "123456789012",
+    "region": "",
+    "call": "",
+    "code": "NotImplementedError",
+    "http_status": null,
+    "request_id": "",
+    "message": "The describe_instance_information action has not been implemented",
+    "hint": "Unexpected error. The full traceback is in run.log."
   }
 ]

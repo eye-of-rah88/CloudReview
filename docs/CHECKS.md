@@ -7,12 +7,55 @@ call a check has not declared here, so this list is a complete record of what th
 Each call also shows the equivalent AWS CLI or Azure CLI command, so anyone can repeat the check by hand.
 
 AWS calls are signed with the credentials you provide and sent to the normal AWS API endpoints.
-Azure calls are plain HTTPS GET requests to `management.azure.com` or `graph.microsoft.com`.
+Azure calls are plain HTTPS GET requests to `management.azure.com`. Entra calls are plain HTTPS GET
+requests to `graph.microsoft.com`. Key Vault item calls go to `<vault>.vault.azure.net` and are only
+made when that option is switched on.
 
-CIS numbers shown for AWS Foundations follow the 5.0.0 numbering published by AWS. The other benchmarks
-are mapped by section and title. Confirm numbers against the licensed CIS PDF before quoting them.
+Every AWS call is a Get, List or Describe operation with one exception. Amazon Inspector only offers
+`BatchGetAccountStatus` to read its own status, which is a read but does not follow the naming rule.
 
-## AWS (71 checks)
+CIS references come from the check packs in the `packs` folder. The pack in use for each benchmark is
+shown below. References are matched by section and title from public sources, so confirm numbers
+against the licensed CIS PDF before quoting them in a report.
+
+| Benchmark | Pack version | Checks defined in the pack |
+|---|---|---|
+| CloudReview AWS extended checks | 2.0.0 | 7 |
+| CIS Amazon Web Services Foundations Benchmark | 6.0.0 | 1 |
+| CloudReview Azure extended checks | 2.0.0 | 13 |
+| CIS Microsoft Azure Foundations Benchmark | 5.0.0 | 18 |
+
+Checks marked **opt-in** only run when you switch on the named option. Until then their calls
+are not on the allow list, so the tool cannot make them.
+
+## AWS (124 checks)
+
+### ACM
+
+#### ACM certificates in use are not about to expire
+
+* Check ID `aws.acm.expiring`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Renew or replace certificates that expire within 30 days. Check DNS validation records for managed renewal.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `acm:ListCertificates` | `acm:ListCertificates` | `aws acm list-certificates --region <region>` |
+
+### API Gateway
+
+#### API Gateway REST stages have execution logging and AWS WAF
+
+* Check ID `aws.apigateway.logging_and_waf`
+* Severity low
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Turn on CloudWatch execution logging for all methods and associate a WAF web ACL with the stage.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `apigateway:GetRestApis` | `apigateway:GetRestApis` | `aws apigateway get-rest-apis --region <region>` |
+| `apigateway:GetStages` | `apigateway:GetStages` | `aws apigateway get-stages --rest-api-id <restApiId> --region <region>` |
 
 ### Account
 
@@ -20,12 +63,72 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.account.security_contact`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 1.2
+* CIS mapping Amazon Web Services Foundations 2.2
 * How to fix it. Account settings, Alternate contacts, add a Security contact.
 
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
 | `account:GetAlternateContact` | `account:GetAlternateContact` | `aws account get-alternate-contact --alternate-contact-type <AlternateContactType>` |
+
+### Backup
+
+#### AWS Backup plans exist in each region
+
+* Check ID `aws.backup.plans`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Create backup plans covering critical resources, and copy backups to a separate account.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `backup:ListBackupPlans` | `backup:ListBackupPlans` | `aws backup list-backup-plans --region <region>` |
+
+#### AWS Backup vaults use Vault Lock
+
+* Check ID `aws.backup.vault_lock`
+* Severity medium
+* Defined in the check pack aws-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Turn on Vault Lock in compliance mode so backups cannot be deleted by an attacker with admin rights.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `backup:ListBackupVaults` | `backup:ListBackupVaults` | `aws backup list-backup-vaults --region <region>` |
+
+### CloudFront
+
+#### CloudFront distributions require HTTPS and TLS 1.2 or later
+
+* Check ID `aws.cloudfront.https_only`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Set viewer protocol policy to redirect-to-https or https-only, and the minimum protocol to TLSv1.2_2021.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `cloudfront:ListDistributions` | `cloudfront:ListDistributions` | `aws cloudfront list-distributions --region <region>` |
+
+#### CloudFront S3 origins use origin access control
+
+* Check ID `aws.cloudfront.s3_origin_access`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks, AWS Storage Services
+* How to fix it. Use origin access control (OAC) and a bucket policy that only allows the distribution.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `cloudfront:ListDistributions` | `cloudfront:ListDistributions` | `aws cloudfront list-distributions --region <region>` |
+
+#### CloudFront distributions are protected by AWS WAF
+
+* Check ID `aws.cloudfront.waf`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Associate an AWS WAF web ACL with the distribution.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `cloudfront:ListDistributions` | `cloudfront:ListDistributions` | `aws cloudfront list-distributions --region <region>` |
 
 ### CloudTrail
 
@@ -33,7 +136,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.cloudtrail.bucket_access_logging`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 3.4
+* CIS mapping Amazon Web Services Foundations 4.4
 * How to fix it. Enable server access logging on the bucket that stores CloudTrail logs.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -47,7 +150,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.cloudtrail.kms_encryption`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 3.5
+* CIS mapping Amazon Web Services Foundations 4.5
 * How to fix it. Configure each trail to use SSE-KMS with a customer managed key.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -60,7 +163,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.cloudtrail.log_validation`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 3.2
+* CIS mapping Amazon Web Services Foundations 4.2
 * How to fix it. Enable log file validation on each trail.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -73,7 +176,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.cloudtrail.multi_region`
 * Severity high
-* CIS mapping Amazon Web Services Foundations 3.1
+* CIS mapping Amazon Web Services Foundations 4.1
 * How to fix it. Create a multi region trail with management events set to All, and start logging.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -86,7 +189,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.cloudtrail.s3_read_events`
 * Severity low
-* CIS mapping Amazon Web Services Foundations
+* CIS mapping Amazon Web Services Foundations 4.9
 * How to fix it. Add S3 data events (read) to a multi region trail.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -99,7 +202,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.cloudtrail.s3_write_events`
 * Severity low
-* CIS mapping Amazon Web Services Foundations
+* CIS mapping Amazon Web Services Foundations 4.8
 * How to fix it. Add S3 data events (write) to a multi region trail.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -114,7 +217,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.cloudtrail_changes`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.5
+* CIS mapping Amazon Web Services Foundations 5.5
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -130,7 +233,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.cmk_disable_delete`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.7
+* CIS mapping Amazon Web Services Foundations 5.7
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -146,7 +249,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.config_changes`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.9
+* CIS mapping Amazon Web Services Foundations 5.9
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -162,7 +265,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.console_auth_failures`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.6
+* CIS mapping Amazon Web Services Foundations 5.6
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -178,7 +281,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.console_no_mfa`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.2
+* CIS mapping Amazon Web Services Foundations 5.2
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -194,7 +297,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.gateway_changes`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.12
+* CIS mapping Amazon Web Services Foundations 5.12
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -210,7 +313,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.iam_policy_changes`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.4
+* CIS mapping Amazon Web Services Foundations 5.4
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -226,7 +329,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.nacl_changes`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.11
+* CIS mapping Amazon Web Services Foundations 5.11
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -242,7 +345,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.organizations_changes`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.15
+* CIS mapping Amazon Web Services Foundations 5.15
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -258,7 +361,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.root_usage`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.3
+* CIS mapping Amazon Web Services Foundations 5.3
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -274,7 +377,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.route_table_changes`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.13
+* CIS mapping Amazon Web Services Foundations 5.13
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -290,7 +393,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.s3_policy_changes`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.8
+* CIS mapping Amazon Web Services Foundations 5.8
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -306,7 +409,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.security_group_changes`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.10
+* CIS mapping Amazon Web Services Foundations 5.10
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -322,7 +425,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.unauthorized_api`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.1
+* CIS mapping Amazon Web Services Foundations 5.1
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -338,7 +441,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.monitoring.vpc_changes`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 4.14
+* CIS mapping Amazon Web Services Foundations 5.14
 * How to fix it. Create a CloudWatch Logs metric filter on the CloudTrail log group with an alarm to a subscribed SNS topic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -356,7 +459,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.config.enabled`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 3.3
+* CIS mapping Amazon Web Services Foundations 4.3
 * How to fix it. Enable AWS Config with all resource types recorded in each region.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -365,6 +468,18 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 | `config:DescribeConfigurationRecorderStatus` | `config:DescribeConfigurationRecorderStatus` | `aws config describe-configuration-recorder-status --region <region>` |
 
 ### DynamoDB
+
+#### DynamoDB tables use a KMS key you can audit
+
+* Check ID `aws.dynamodb.kms`
+* Severity low
+* CIS mapping CloudReview AWS extended checks, AWS Database Services
+* How to fix it. Switch table encryption to the AWS managed key or a customer managed KMS key.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `dynamodb:ListTables` | `dynamodb:ListTables` | `aws dynamodb list-tables --region <region>` |
+| `dynamodb:DescribeTable` | `dynamodb:DescribeTable` | `aws dynamodb describe-table --table-name <TableName> --region <region>` |
 
 #### DynamoDB tables have point in time recovery enabled
 
@@ -378,13 +493,27 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 | `dynamodb:ListTables` | `dynamodb:ListTables` | `aws dynamodb list-tables --region <region>` |
 | `dynamodb:DescribeContinuousBackups` | `dynamodb:DescribeContinuousBackups` | `aws dynamodb describe-continuous-backups --table-name <TableName> --region <region>` |
 
+### EBS
+
+#### EBS snapshots owned by the account are encrypted
+
+* Check ID `aws.ebs.snapshots_encrypted`
+* Severity medium
+* Defined in the check pack aws-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Copy the snapshot with encryption on and delete the unencrypted copy.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:DescribeSnapshots` | `ec2:DescribeSnapshots` | `aws ec2 describe-snapshots --region <region>` |
+
 ### EC2
 
 #### EBS encryption by default is enabled in every assessed region
 
 * Check ID `aws.ebs.default_encryption`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 5.1.1, AWS Storage Services, AWS Compute Services
+* CIS mapping Amazon Web Services Foundations 6.1.1, AWS Storage Services, AWS Compute Services
 * How to fix it. EC2 console, Settings, EBS encryption, always encrypt new volumes.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -413,6 +542,29 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 |---|---|---|
 | `ec2:DescribeVolumes` | `ec2:DescribeVolumes` | `aws ec2 describe-volumes --region <region>` |
 
+#### Account level block public access is on for EBS snapshots and AMIs
+
+* Check ID `aws.ec2.account_public_sharing_blocked`
+* Severity high
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Turn on block public access for EBS snapshots (block-all-sharing) and for AMIs in each region.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:GetSnapshotBlockPublicAccessState` | `ec2:GetSnapshotBlockPublicAccessState` | `aws ec2 get-snapshot-block-public-access-state --region <region>` |
+| `ec2:GetImageBlockPublicAccessState` | `ec2:GetImageBlockPublicAccessState` | `aws ec2 get-image-block-public-access-state --region <region>` |
+
+#### AMIs owned by the account have encrypted volumes
+
+* Check ID `aws.ec2.amis_encrypted`
+* Severity low
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Copy the AMI with encryption turned on and deregister the unencrypted one.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:DescribeImages` | `ec2:DescribeImages` | `aws ec2 describe-images --region <region>` |
+
 #### AMIs owned by the account are not public
 
 * Check ID `aws.ec2.amis_not_public`
@@ -424,23 +576,69 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 |---|---|---|
 | `ec2:DescribeImages` | `ec2:DescribeImages` | `aws ec2 describe-images --region <region>` |
 
+#### No security group allows CIFS or SMB (port 445) from the internet
+
+* Check ID `aws.ec2.cifs_restricted`
+* Severity high
+* CIS mapping Amazon Web Services Foundations 6.1.2, AWS Compute Services
+* How to fix it. Remove the rule or restrict port 445 to trusted internal ranges.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:DescribeSecurityGroups` | `ec2:DescribeSecurityGroups` | `aws ec2 describe-security-groups --region <region>` |
+
 #### The default security group of every VPC restricts all traffic
 
 * Check ID `aws.ec2.default_sg_restricted`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 5.5
+* CIS mapping Amazon Web Services Foundations 6.5
 * How to fix it. Remove all inbound and outbound rules from default security groups.
 
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
 | `ec2:DescribeSecurityGroups` | `ec2:DescribeSecurityGroups` | `aws ec2 describe-security-groups --region <region>` |
 
+#### The account default for new instances requires IMDSv2
+
+* Check ID `aws.ec2.imds_default_v2`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Set the account level instance metadata default HttpTokens to required in each region.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:GetInstanceMetadataDefaults` | `ec2:GetInstanceMetadataDefaults` | `aws ec2 get-instance-metadata-defaults --region <region>` |
+
 #### EC2 instances require IMDSv2
 
 * Check ID `aws.ec2.imdsv2`
 * Severity high
-* CIS mapping Amazon Web Services Foundations 5.7, AWS Compute Services
+* CIS mapping Amazon Web Services Foundations 6.7, AWS Compute Services
 * How to fix it. Set HttpTokens to required on each instance and in launch templates.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:DescribeInstances` | `ec2:DescribeInstances` | `aws ec2 describe-instances --region <region>` |
+
+#### No EC2 instance runs with an administrator or privilege escalation role
+
+* Check ID `aws.ec2.instance_admin_role`
+* Severity high
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Give the instance a role with only the permissions it needs. Anyone who can run code on the instance, or reach its metadata service through SSRF, gets the role's credentials.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `iam:GetAccountAuthorizationDetails` | `iam:GetAccountAuthorizationDetails` | `aws iam get-account-authorization-details` |
+| `ec2:DescribeInstances` | `ec2:DescribeInstances` | `aws ec2 describe-instances --region <region>` |
+
+#### Running EC2 instances use an IAM instance role for AWS access
+
+* Check ID `aws.ec2.instance_roles`
+* Severity medium
+* Defined in the check pack aws-foundations 6.0.0, not in the Python code
+* CIS mapping Amazon Web Services Foundations 2.17
+* How to fix it. Attach an instance profile with the permissions the workload needs, and remove any access keys stored on the instance.
 
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
@@ -461,7 +659,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.ec2.sg_admin_ports_ipv4`
 * Severity high
-* CIS mapping Amazon Web Services Foundations 5.3, AWS Compute Services
+* CIS mapping Amazon Web Services Foundations 6.3, AWS Compute Services
 * How to fix it. Limit SSH and RDP to known ranges, or use Systems Manager Session Manager.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -472,12 +670,96 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.ec2.sg_admin_ports_ipv6`
 * Severity high
-* CIS mapping Amazon Web Services Foundations 5.4, AWS Compute Services
+* CIS mapping Amazon Web Services Foundations 6.4, AWS Compute Services
 * How to fix it. Limit SSH and RDP to known ranges, or use Systems Manager Session Manager.
 
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
 | `ec2:DescribeSecurityGroups` | `ec2:DescribeSecurityGroups` | `aws ec2 describe-security-groups --region <region>` |
+
+#### No security group allows all traffic from the internet
+
+* Check ID `aws.ec2.sg_all_ports_open`
+* Severity critical
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Replace 'All traffic' rules from 0.0.0.0/0 or ::/0 with the specific ports that are needed.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:DescribeSecurityGroups` | `ec2:DescribeSecurityGroups` | `aws ec2 describe-security-groups --region <region>` |
+
+#### No security group exposes database, file sharing or management ports to the internet
+
+* Check ID `aws.ec2.sg_high_risk_ports`
+* Severity high
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Restrict these ports to known source ranges or security groups. Put databases and caches in private subnets.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:DescribeSecurityGroups` | `ec2:DescribeSecurityGroups` | `aws ec2 describe-security-groups --region <region>` |
+
+#### Unattached EBS volumes are reviewed
+
+* Check ID `aws.ec2.unused_volumes`
+* Severity low
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Snapshot and delete volumes that are no longer needed. Old volumes often hold forgotten data.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:DescribeVolumes` | `ec2:DescribeVolumes` | `aws ec2 describe-volumes --region <region>` |
+
+#### EC2 user data does not hold plain text secrets
+
+* Check ID `aws.ec2.userdata_secrets`
+* Severity high
+* **Opt-in.** Runs only when `scan_for_secrets` is switched on
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Remove secrets from user data. Anyone with ec2:DescribeInstanceAttribute, or code on the instance, can read it. Use Secrets Manager and an instance role.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:DescribeInstances` | `ec2:DescribeInstances` | `aws ec2 describe-instances --region <region>` |
+| `ec2:DescribeInstanceAttribute` | `ec2:DescribeInstanceAttribute` | `aws ec2 describe-instance-attribute --instance-id <InstanceId> --attribute <Attribute> --region <region>` |
+
+### ECR
+
+#### ECR repositories use immutable image tags
+
+* Check ID `aws.ecr.immutable_tags`
+* Severity low
+* Defined in the check pack aws-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Set tag mutability to IMMUTABLE so a pushed tag cannot be overwritten with a malicious image.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ecr:DescribeRepositories` | `ecr:DescribeRepositories` | `aws ecr describe-repositories --region <region>` |
+
+#### ECR repository policies do not allow access by anyone
+
+* Check ID `aws.ecr.not_public`
+* Severity high
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Remove Principal * statements, or limit them with aws:PrincipalOrgID.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ecr:DescribeRepositories` | `ecr:DescribeRepositories` | `aws ecr describe-repositories --region <region>` |
+| `ecr:GetRepositoryPolicy` | `ecr:GetRepositoryPolicy` | `aws ecr get-repository-policy --repository-name <repositoryName> --region <region>` |
+
+#### ECR images are scanned for vulnerabilities
+
+* Check ID `aws.ecr.scan_on_push`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Turn on enhanced scanning (Amazon Inspector) for the registry, or scan on push for each repository.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ecr:DescribeRepositories` | `ecr:DescribeRepositories` | `aws ecr describe-repositories --region <region>` |
+| `ecr:GetRegistryScanningConfiguration` | `ecr:GetRegistryScanningConfiguration` | `aws ecr get-registry-scanning-configuration --region <region>` |
 
 ### EFS
 
@@ -485,12 +767,88 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.efs.encrypted`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 2.3.1, AWS Storage Services
+* CIS mapping Amazon Web Services Foundations 3.3.1, AWS Storage Services
 * How to fix it. EFS encryption is set at creation. Create an encrypted file system and migrate the data.
 
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
 | `efs:DescribeFileSystems` | `elasticfilesystem:DescribeFileSystems` | `aws efs describe-file-systems --region <region>` |
+
+### EKS
+
+#### EKS control plane audit and authenticator logs are enabled
+
+* Check ID `aws.eks.audit_logging`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Enable the audit and authenticator control plane log types.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `eks:ListClusters` | `eks:ListClusters` | `aws eks list-clusters --region <region>` |
+| `eks:DescribeCluster` | `eks:DescribeCluster` | `aws eks describe-cluster --name <name> --region <region>` |
+
+#### EKS cluster API endpoints are private or limited to known addresses
+
+* Check ID `aws.eks.endpoint_not_public`
+* Severity high
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Turn off public endpoint access, or restrict publicAccessCidrs to known ranges.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `eks:ListClusters` | `eks:ListClusters` | `aws eks list-clusters --region <region>` |
+| `eks:DescribeCluster` | `eks:DescribeCluster` | `aws eks describe-cluster --name <name> --region <region>` |
+
+#### EKS clusters encrypt Kubernetes secrets with KMS
+
+* Check ID `aws.eks.secrets_encryption`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Associate a KMS key for envelope encryption of secrets.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `eks:ListClusters` | `eks:ListClusters` | `aws eks list-clusters --region <region>` |
+| `eks:DescribeCluster` | `eks:DescribeCluster` | `aws eks describe-cluster --name <name> --region <region>` |
+
+### ELB
+
+#### Application Load Balancers drop invalid headers, log access and are protected from deletion
+
+* Check ID `aws.elbv2.hardening`
+* Severity low
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Turn on routing.http.drop_invalid_header_fields.enabled, access_logs.s3.enabled and deletion_protection.enabled.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `elbv2:DescribeLoadBalancers` | `elasticloadbalancing:DescribeLoadBalancers` | `aws elbv2 describe-load-balancers --region <region>` |
+| `elbv2:DescribeLoadBalancerAttributes` | `elasticloadbalancing:DescribeLoadBalancerAttributes` | `aws elbv2 describe-load-balancer-attributes --load-balancer-arn <LoadBalancerArn> --region <region>` |
+
+#### Internet facing Application Load Balancers redirect HTTP to HTTPS
+
+* Check ID `aws.elbv2.https_only`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Change HTTP listeners to a redirect to HTTPS, or remove them.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `elbv2:DescribeLoadBalancers` | `elasticloadbalancing:DescribeLoadBalancers` | `aws elbv2 describe-load-balancers --region <region>` |
+| `elbv2:DescribeListeners` | `elasticloadbalancing:DescribeListeners` | `aws elbv2 describe-listeners --region <region>` |
+
+#### Load balancer TLS listeners use a policy that allows only TLS 1.2 or later
+
+* Check ID `aws.elbv2.tls_policy`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Use a security policy such as ELBSecurityPolicy-TLS13-1-2-2021-06 or newer.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `elbv2:DescribeLoadBalancers` | `elasticloadbalancing:DescribeLoadBalancers` | `aws elbv2 describe-load-balancers --region <region>` |
+| `elbv2:DescribeListeners` | `elasticloadbalancing:DescribeListeners` | `aws elbv2 describe-listeners --region <region>` |
 
 ### ElastiCache
 
@@ -505,13 +863,51 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 |---|---|---|
 | `elasticache:DescribeReplicationGroups` | `elasticache:DescribeReplicationGroups` | `aws elasticache describe-replication-groups --region <region>` |
 
+#### ElastiCache Redis and Valkey groups require authentication
+
+* Check ID `aws.elasticache.redis_auth`
+* Severity high
+* Defined in the check pack aws-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Turn on AUTH or role based access control with user groups.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `elasticache:DescribeReplicationGroups` | `elasticache:DescribeReplicationGroups` | `aws elasticache describe-replication-groups --region <region>` |
+
+### GuardDuty
+
+#### GuardDuty is enabled in every region
+
+* Check ID `aws.guardduty.enabled`
+* Severity high
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Enable GuardDuty in every region, ideally for the whole organisation from a delegated admin account.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `guardduty:ListDetectors` | `guardduty:ListDetectors` | `aws guardduty list-detectors --region <region>` |
+| `guardduty:GetDetector` | `guardduty:GetDetector` | `aws guardduty get-detector --detector-id <DetectorId> --region <region>` |
+
+#### GuardDuty protection plans are enabled
+
+* Check ID `aws.guardduty.protection_plans`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Turn on the GuardDuty protection plans that match the services in use.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `guardduty:ListDetectors` | `guardduty:ListDetectors` | `aws guardduty list-detectors --region <region>` |
+| `guardduty:GetDetector` | `guardduty:GetDetector` | `aws guardduty get-detector --detector-id <DetectorId> --region <region>` |
+
 ### IAM
 
 #### No identity has the AWSCloudShellFullAccess policy attached
 
 * Check ID `aws.iam.cloudshell_full_access`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 1.21
+* CIS mapping Amazon Web Services Foundations 2.21
 * How to fix it. Detach AWSCloudShellFullAccess and grant a narrower CloudShell policy if needed.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -522,7 +918,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.console_users_mfa`
 * Severity high
-* CIS mapping Amazon Web Services Foundations 1.9
+* CIS mapping Amazon Web Services Foundations 2.9
 * How to fix it. Assign an MFA device to each listed user, or remove the console password.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -534,7 +930,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.expired_certificates`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 1.18
+* CIS mapping Amazon Web Services Foundations 2.18
 * How to fix it. Delete expired server certificates from IAM.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -545,8 +941,20 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.key_rotation`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 1.13
+* CIS mapping Amazon Web Services Foundations 2.13
 * How to fix it. Create a new key, move workloads to it, then delete the old key.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `iam:GenerateCredentialReport` | `iam:GenerateCredentialReport` | `aws iam generate-credential-report` |
+| `iam:GetCredentialReport` | `iam:GetCredentialReport` | `aws iam get-credential-report` |
+
+#### Access keys were not created during initial setup for users with a console password
+
+* Check ID `aws.iam.keys_at_setup`
+* Severity low
+* CIS mapping Amazon Web Services Foundations 2.10
+* How to fix it. Delete access keys that have never been used. Create keys only when a user needs programmatic access.
 
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
@@ -557,7 +965,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.no_full_admin_policies`
 * Severity high
-* CIS mapping Amazon Web Services Foundations 1.15
+* CIS mapping Amazon Web Services Foundations 2.15
 * How to fix it. Replace the policy with least privilege permissions, or detach it.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -565,11 +973,33 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 | `iam:ListPolicies` | `iam:ListPolicies` | `aws iam list-policies` |
 | `iam:GetPolicyVersion` | `iam:GetPolicyVersion` | `aws iam get-policy-version --policy-arn <PolicyArn> --version-id <VersionId>` |
 
+#### No customer policy uses Allow with NotAction
+
+* Check ID `aws.iam.no_notaction_allow`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Rewrite the statement with an explicit Action list. Allow with NotAction grants every action not listed, including ones AWS adds later.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `iam:GetAccountAuthorizationDetails` | `iam:GetAccountAuthorizationDetails` | `aws iam get-account-authorization-details` |
+
+#### Roles trusted by GitHub Actions or other OIDC providers are limited to specific repositories or subjects
+
+* Check ID `aws.iam.oidc_trust_restricted`
+* Severity critical
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Add a StringEquals or StringLike condition on token.actions.githubusercontent.com:sub naming the repository and branch or environment, and on :aud set to sts.amazonaws.com.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `iam:GetAccountAuthorizationDetails` | `iam:GetAccountAuthorizationDetails` | `aws iam get-account-authorization-details` |
+
 #### IAM password policy requires at least 14 characters
 
 * Check ID `aws.iam.password_length`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 1.7
+* CIS mapping Amazon Web Services Foundations 2.7
 * How to fix it. IAM, Account settings, set minimum password length to 14 or more.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -580,18 +1010,51 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.password_reuse`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 1.8
+* CIS mapping Amazon Web Services Foundations 2.8
 * How to fix it. IAM, Account settings, prevent password reuse and remember 24.
 
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
 | `iam:GetAccountPasswordPolicy` | `iam:GetAccountPasswordPolicy` | `aws iam get-account-password-policy` |
 
+#### No customer policy lets a user or role escalate its own privileges
+
+* Check ID `aws.iam.privilege_escalation`
+* Severity high
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Remove the listed actions, or scope them to specific resources and add permissions boundaries. Each one lets the holder grant itself more access.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `iam:GetAccountAuthorizationDetails` | `iam:GetAccountAuthorizationDetails` | `aws iam get-account-authorization-details` |
+
+#### Roles trusted by other AWS accounts require an external ID or organisation condition
+
+* Check ID `aws.iam.role_cross_account_external_id`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Add an sts:ExternalId condition for third parties (confused deputy protection), or aws:PrincipalOrgID for accounts in your organisation. Remove trust for accounts you no longer use.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `iam:GetAccountAuthorizationDetails` | `iam:GetAccountAuthorizationDetails` | `aws iam get-account-authorization-details` |
+
+#### No IAM role can be assumed by any AWS account
+
+* Check ID `aws.iam.role_trust_public`
+* Severity critical
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Name the trusted accounts or roles in the trust policy, and add aws:PrincipalOrgID or sts:ExternalId conditions.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `iam:GetAccountAuthorizationDetails` | `iam:GetAccountAuthorizationDetails` | `aws iam get-account-authorization-details` |
+
 #### No access keys exist for the root user
 
 * Check ID `aws.iam.root_access_keys`
 * Severity critical
-* CIS mapping Amazon Web Services Foundations 1.3
+* CIS mapping Amazon Web Services Foundations 2.3
 * How to fix it. Sign in as root, Security credentials, delete the access keys.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -603,7 +1066,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.root_hardware_mfa`
 * Severity high
-* CIS mapping Amazon Web Services Foundations 1.5
+* CIS mapping Amazon Web Services Foundations 2.5
 * How to fix it. Replace the root virtual MFA with a hardware key or passkey.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -615,7 +1078,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.root_mfa`
 * Severity critical
-* CIS mapping Amazon Web Services Foundations 1.4
+* CIS mapping Amazon Web Services Foundations 2.4
 * How to fix it. Sign in as root and assign an MFA device.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -626,7 +1089,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.root_recent_use`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 1.6
+* CIS mapping Amazon Web Services Foundations 2.6
 * How to fix it. Use IAM Identity Center or IAM roles for daily work. Keep root for the few tasks that need it.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -638,7 +1101,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.single_active_key`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 1.12
+* CIS mapping Amazon Web Services Foundations 2.12
 * How to fix it. Deactivate and delete the extra access key.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -650,7 +1113,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.support_role`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 1.16
+* CIS mapping Amazon Web Services Foundations 2.16
 * How to fix it. Create a role or group with the AWSSupportAccess managed policy.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -661,7 +1124,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.unused_credentials`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 1.11
+* CIS mapping Amazon Web Services Foundations 2.11
 * How to fix it. Disable or remove the unused password or access key.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -673,7 +1136,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.user_direct_policies`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 1.14
+* CIS mapping Amazon Web Services Foundations 2.14
 * How to fix it. Move the user's policies to a group and add the user to that group.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -688,20 +1151,58 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.iam.access_analyzer`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 1.19
+* CIS mapping Amazon Web Services Foundations 2.19
 * How to fix it. Create an account or organisation analyzer in each region.
 
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
 | `accessanalyzer:ListAnalyzers` | `access-analyzer:ListAnalyzers` | `aws accessanalyzer list-analyzers --region <region>` |
 
+### Inspector
+
+#### Amazon Inspector scans EC2, ECR and Lambda for vulnerabilities
+
+* Check ID `aws.inspector.enabled`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Activate Amazon Inspector for EC2, ECR and Lambda in each region.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `inspector2:BatchGetAccountStatus` | `inspector2:BatchGetAccountStatus` | `aws inspector2 batch-get-account-status --region <region>` |
+
 ### KMS
+
+#### KMS key policies do not allow use by anyone
+
+* Check ID `aws.kms.not_public`
+* Severity critical
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Remove Principal * statements from the key policy, or limit them with kms:CallerAccount or aws:PrincipalOrgID.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `kms:ListKeys` | `kms:ListKeys` | `aws kms list-keys --region <region>` |
+| `kms:DescribeKey` | `kms:DescribeKey` | `aws kms describe-key --key-id <KeyId> --region <region>` |
+| `kms:GetKeyPolicy` | `kms:GetKeyPolicy` | `aws kms get-key-policy --key-id <KeyId> --region <region>` |
+
+#### No customer managed KMS key is unexpectedly scheduled for deletion
+
+* Check ID `aws.kms.pending_deletion`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Cancel deletion if the key still protects data. Deleting a key makes its data unrecoverable, which attackers use for ransom.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `kms:ListKeys` | `kms:ListKeys` | `aws kms list-keys --region <region>` |
+| `kms:DescribeKey` | `kms:DescribeKey` | `aws kms describe-key --key-id <KeyId> --region <region>` |
 
 #### Rotation is enabled for customer managed symmetric KMS keys
 
 * Check ID `aws.kms.rotation`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 3.6
+* CIS mapping Amazon Web Services Foundations 4.6
 * How to fix it. Enable automatic key rotation on each listed key.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -711,6 +1212,30 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 | `kms:GetKeyRotationStatus` | `kms:GetKeyRotationStatus` | `aws kms get-key-rotation-status --key-id <KeyId> --region <region>` |
 
 ### Lambda
+
+#### No Lambda function runs with an administrator or privilege escalation role
+
+* Check ID `aws.lambda.admin_role`
+* Severity high
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Give each function its own role with only the permissions it needs.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `iam:GetAccountAuthorizationDetails` | `iam:GetAccountAuthorizationDetails` | `aws iam get-account-authorization-details` |
+| `lambda:ListFunctions` | `lambda:ListFunctions` | `aws lambda list-functions --region <region>` |
+
+#### Lambda environment variables do not hold plain text secrets
+
+* Check ID `aws.lambda.env_secrets`
+* Severity high
+* **Opt-in.** Runs only when `scan_for_secrets` is switched on
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Move secrets to Secrets Manager or Parameter Store and read them at runtime.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `lambda:ListFunctions` | `lambda:ListFunctions` | `aws lambda list-functions --region <region>` |
 
 #### Lambda function resource policies do not allow public invocation
 
@@ -747,6 +1272,32 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 | `lambda:ListFunctions` | `lambda:ListFunctions` | `aws lambda list-functions --region <region>` |
 | `lambda:ListFunctionUrlConfigs` | `lambda:ListFunctionUrlConfigs` | `aws lambda list-function-url-configs --function-name <FunctionName> --region <region>` |
 
+### Macie
+
+#### Amazon Macie is enabled to find sensitive data in S3
+
+* Check ID `aws.macie.enabled`
+* Severity low
+* CIS mapping Amazon Web Services Foundations 3.1.3, AWS Storage Services
+* How to fix it. Enable Amazon Macie, or record the other means used to discover and classify sensitive data.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `macie2:GetMacieSession` | `macie2:GetMacieSession` | `aws macie2 get-macie-session --region <region>` |
+
+### Organizations
+
+#### The account belongs to an AWS Organization with all features
+
+* Check ID `aws.organizations.member`
+* Severity info
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Use AWS Organizations with all features so SCPs and delegated security services can be used.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `organizations:DescribeOrganization` | `organizations:DescribeOrganization` | `aws organizations describe-organization --region <region>` |
+
 ### RDS
 
 #### RDS automated backups are retained for at least 7 days
@@ -759,6 +1310,18 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
 | `rds:DescribeDBInstances` | `rds:DescribeDBInstances` | `aws rds describe-db-instances --region <region>` |
+
+#### Aurora and Multi-AZ DB clusters have deletion protection
+
+* Check ID `aws.rds.cluster_deletion_protection`
+* Severity medium
+* Defined in the check pack aws-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Turn on deletion protection.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `rds:DescribeDBClusters` | `rds:DescribeDBClusters` | `aws rds describe-db-clusters --region <region>` |
 
 #### Deletion protection is enabled on RDS instances
 
@@ -775,7 +1338,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.rds.encrypted`
 * Severity high
-* CIS mapping Amazon Web Services Foundations 2.2.1, AWS Database Services
+* CIS mapping Amazon Web Services Foundations 3.2.1, AWS Database Services
 * How to fix it. Snapshot, copy the snapshot with encryption, restore, and cut over.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -797,7 +1360,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.rds.minor_upgrades`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 2.2.2, AWS Database Services
+* CIS mapping Amazon Web Services Foundations 3.2.2, AWS Database Services
 * How to fix it. Modify the instance and enable auto minor version upgrade.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -808,7 +1371,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.rds.multi_az`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 2.2.4, AWS Database Services
+* CIS mapping Amazon Web Services Foundations 3.2.4, AWS Database Services
 * How to fix it. Enable Multi-AZ on the instance or add a reader in another zone.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -820,14 +1383,40 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.rds.not_public`
 * Severity high
-* CIS mapping Amazon Web Services Foundations 2.2.3, AWS Database Services
+* CIS mapping Amazon Web Services Foundations 3.2.3, AWS Database Services
 * How to fix it. Modify the instance and set Publicly accessible to No.
 
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
 | `rds:DescribeDBInstances` | `rds:DescribeDBInstances` | `aws rds describe-db-instances --region <region>` |
 
+#### RDS and Aurora snapshots are not shared publicly
+
+* Check ID `aws.rds.snapshots_not_public`
+* Severity critical
+* CIS mapping CloudReview AWS extended checks, AWS Database Services
+* How to fix it. Remove 'all' from the snapshot's restore attribute. A public snapshot lets anyone copy the database.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `rds:DescribeDBSnapshots` | `rds:DescribeDBSnapshots` | `aws rds describe-db-snapshots --region <region>` |
+| `rds:DescribeDBSnapshotAttributes` | `rds:DescribeDBSnapshotAttributes` | `aws rds describe-db-snapshot-attributes --db-snapshot-identifier <DBSnapshotIdentifier> --region <region>` |
+| `rds:DescribeDBClusterSnapshots` | `rds:DescribeDBClusterSnapshots` | `aws rds describe-db-cluster-snapshots --region <region>` |
+| `rds:DescribeDBClusterSnapshotAttributes` | `rds:DescribeDBClusterSnapshotAttributes` | `aws rds describe-db-cluster-snapshot-attributes --db-cluster-snapshot-identifier <DBClusterSnapshotIdentifier> --region <region>` |
+
 ### Redshift
+
+#### Redshift clusters have audit logging enabled
+
+* Check ID `aws.redshift.audit_logging`
+* Severity medium
+* CIS mapping CloudReview AWS extended checks, AWS Database Services
+* How to fix it. Turn on audit logging to S3 or CloudWatch.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `redshift:DescribeClusters` | `redshift:DescribeClusters` | `aws redshift describe-clusters --region <region>` |
+| `redshift:DescribeLoggingStatus` | `redshift:DescribeLoggingStatus` | `aws redshift describe-logging-status --cluster-identifier <ClusterIdentifier> --region <region>` |
 
 #### Redshift clusters are encrypted and not publicly accessible
 
@@ -846,7 +1435,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.s3.block_public_access`
 * Severity high
-* CIS mapping Amazon Web Services Foundations 2.1.4, AWS Storage Services
+* CIS mapping Amazon Web Services Foundations 3.1.4, AWS Storage Services
 * How to fix it. Turn on all four Block Public Access settings for the account.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -860,7 +1449,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.s3.deny_http`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 2.1.1, AWS Storage Services
+* CIS mapping Amazon Web Services Foundations 3.1.1, AWS Storage Services
 * How to fix it. Add a Deny statement with condition aws:SecureTransport false to the bucket policy.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -873,7 +1462,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.s3.mfa_delete`
 * Severity low
-* CIS mapping Amazon Web Services Foundations 2.1.2, AWS Storage Services
+* CIS mapping Amazon Web Services Foundations 3.1.2, AWS Storage Services
 * How to fix it. As root, enable versioning with MFA Delete using the CLI.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -908,18 +1497,88 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 | `s3:GetBucketLocation` | `s3:GetBucketLocation` | `aws s3api get-bucket-location --bucket <Bucket>` |
 | `s3:GetBucketVersioning` | `s3:GetBucketVersioning` | `aws s3api get-bucket-versioning --bucket <Bucket>` |
 
+### SNS
+
+#### SNS topic policies do not allow access by anyone
+
+* Check ID `aws.sns.not_public`
+* Severity high
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Limit topic policy principals to named accounts, or add aws:SourceArn or aws:SourceAccount conditions.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `sns:ListTopics` | `sns:ListTopics` | `aws sns list-topics --region <region>` |
+| `sns:GetTopicAttributes` | `sns:GetTopicAttributes` | `aws sns get-topic-attributes --topic-arn <TopicArn> --region <region>` |
+
+### SQS
+
+#### SQS queue policies do not allow access by anyone
+
+* Check ID `aws.sqs.not_public`
+* Severity high
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Limit queue policy principals to named accounts, or add aws:SourceArn or aws:SourceAccount conditions.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `sqs:ListQueues` | `sqs:ListQueues` | `aws sqs list-queues --region <region>` |
+| `sqs:GetQueueAttributes` | `sqs:GetQueueAttributes` | `aws sqs get-queue-attributes --queue-url <QueueUrl> --region <region>` |
+
+#### SQS queues and SNS topics are encrypted at rest
+
+* Check ID `aws.sqs_sns.encrypted`
+* Severity low
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Turn on SSE with an SQS managed key or a KMS key for queues, and a KMS key for topics.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `sqs:ListQueues` | `sqs:ListQueues` | `aws sqs list-queues --region <region>` |
+| `sqs:GetQueueAttributes` | `sqs:GetQueueAttributes` | `aws sqs get-queue-attributes --queue-url <QueueUrl> --region <region>` |
+| `sns:ListTopics` | `sns:ListTopics` | `aws sns list-topics --region <region>` |
+| `sns:GetTopicAttributes` | `sns:GetTopicAttributes` | `aws sns get-topic-attributes --topic-arn <TopicArn> --region <region>` |
+
+### Secrets Manager
+
+#### Secrets Manager secrets rotate automatically
+
+* Check ID `aws.secretsmanager.rotation`
+* Severity medium
+* Defined in the check pack aws-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Turn on automatic rotation with a rotation function or managed rotation.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `secretsmanager:ListSecrets` | `secretsmanager:ListSecrets` | `aws secretsmanager list-secrets --region <region>` |
+
 ### Security Hub
 
 #### AWS Security Hub is enabled in every assessed region
 
 * Check ID `aws.securityhub.enabled`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 4.16
+* CIS mapping Amazon Web Services Foundations 5.16
 * How to fix it. Enable Security Hub in each region, ideally through a delegated administrator.
 
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
 | `securityhub:DescribeHub` | `securityhub:DescribeHub` | `aws securityhub describe-hub --region <region>` |
+
+### Systems Manager
+
+#### Running EC2 instances are managed by Systems Manager
+
+* Check ID `aws.ssm.instances_managed`
+* Severity low
+* CIS mapping CloudReview AWS extended checks, AWS Compute Services
+* How to fix it. Install the SSM Agent and attach an instance profile that allows Systems Manager, so instances can be patched and reached without opening SSH or RDP.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:DescribeInstances` | `ec2:DescribeInstances` | `aws ec2 describe-instances --region <region>` |
+| `ssm:DescribeInstanceInformation` | `ssm:DescribeInstanceInformation` | `aws ssm describe-instance-information --region <region>` |
 
 ### VPC
 
@@ -927,18 +1586,30 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `aws.ec2.nacl_admin_ports`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 5.2
+* CIS mapping Amazon Web Services Foundations 6.2
 * How to fix it. Restrict the NACL entry to known source ranges, or remove it.
 
 | API call | IAM permission | Equivalent AWS CLI command |
 |---|---|---|
 | `ec2:DescribeNetworkAcls` | `ec2:DescribeNetworkAcls` | `aws ec2 describe-network-acls --region <region>` |
 
+#### Subnets do not give new instances public IP addresses automatically
+
+* Check ID `aws.ec2.subnet_no_auto_public_ip`
+* Severity low
+* Defined in the check pack aws-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview AWS extended checks
+* How to fix it. Turn off auto assign public IPv4 address on the subnet, and assign public addresses only where needed.
+
+| API call | IAM permission | Equivalent AWS CLI command |
+|---|---|---|
+| `ec2:DescribeSubnets` | `ec2:DescribeSubnets` | `aws ec2 describe-subnets --region <region>` |
+
 #### VPC flow logging is enabled in all VPCs
 
 * Check ID `aws.vpc.flow_logs`
 * Severity medium
-* CIS mapping Amazon Web Services Foundations 3.7
+* CIS mapping Amazon Web Services Foundations 4.7
 * How to fix it. Create a flow log for each VPC, capturing at least rejected traffic.
 
 | API call | IAM permission | Equivalent AWS CLI command |
@@ -946,7 +1617,53 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 | `ec2:DescribeVpcs` | `ec2:DescribeVpcs` | `aws ec2 describe-vpcs --region <region>` |
 | `ec2:DescribeFlowLogs` | `ec2:DescribeFlowLogs` | `aws ec2 describe-flow-logs --region <region>` |
 
-## Azure (93 checks)
+## Azure (133 checks)
+
+### AKS
+
+#### AKS API servers are private or limited to authorised IP ranges
+
+* Check ID `azure.aks.api_not_public`
+* Severity high
+* CIS mapping CloudReview Azure extended checks, Microsoft Azure Compute Services
+* How to fix it. Make the cluster private, or set authorised IP ranges on the API server.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List AKS clusters | `Microsoft.ContainerService/managedClusters/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.ContainerService/managedClusters?api-version=2026-09-01'` |
+
+#### AKS clusters run Defender for Containers sensors and Azure Policy
+
+* Check ID `azure.aks.defender_and_policy`
+* Severity medium
+* CIS mapping CloudReview Azure extended checks, Microsoft Azure Compute Services
+* How to fix it. Enable the Defender sensor and the Azure Policy add on.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List AKS clusters | `Microsoft.ContainerService/managedClusters/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.ContainerService/managedClusters?api-version=2026-09-01'` |
+
+#### AKS clusters use Entra ID authentication with Kubernetes RBAC and no local accounts
+
+* Check ID `azure.aks.entra_rbac`
+* Severity high
+* CIS mapping CloudReview Azure extended checks, Microsoft Azure Compute Services
+* How to fix it. Enable Entra ID integration, Kubernetes RBAC and 'disable local accounts'. The local admin kubeconfig gives cluster admin to anyone with listClusterAdminCredential.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List AKS clusters | `Microsoft.ContainerService/managedClusters/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.ContainerService/managedClusters?api-version=2026-09-01'` |
+
+#### AKS clusters have a network policy engine
+
+* Check ID `azure.aks.network_policy`
+* Severity medium
+* CIS mapping CloudReview Azure extended checks, Microsoft Azure Compute Services
+* How to fix it. Create clusters with a network policy engine (Azure, Calico or Cilium) and restrict pod traffic.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List AKS clusters | `Microsoft.ContainerService/managedClusters/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.ContainerService/managedClusters?api-version=2026-09-01'` |
 
 ### Access control
 
@@ -954,14 +1671,97 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `azure.iam.no_custom_owner_roles`
 * Severity high
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 5.23
 * How to fix it. Remove the custom role, or replace '*' with the specific actions needed.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Role definitions | `Microsoft.Authorization/roleDefinitions/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01"` |
+| Role definitions | `Microsoft.Authorization/roleDefinitions/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01'` |
+
+#### There are between two and three subscription owners
+
+* Check ID `azure.iam.owner_count`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 5.27
+* How to fix it. Keep two or three owners (including inherited ones). Use Contributor or narrower roles for others.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Role assignments at subscription scope and above | `Microsoft.Authorization/roleAssignments/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Authorization/roleAssignments?$filter=atScope()&api-version=2022-04-01'` |
+| Role definitions | `Microsoft.Authorization/roleDefinitions/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01'` |
+
+#### Service principals and managed identities with Owner or access admin rights are justified
+
+* Check ID `azure.iam.privileged_service_principals`
+* Severity high
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Give workload identities the narrowest role they need. Anyone who controls an app's credentials, or can run code where a managed identity lives, inherits its role.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Role assignments at subscription scope and above | `Microsoft.Authorization/roleAssignments/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Authorization/roleAssignments?$filter=atScope()&api-version=2022-04-01'` |
+| Role definitions | `Microsoft.Authorization/roleDefinitions/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01'` |
+
+#### Subscriptions cannot be moved in or out of the tenant without approval
+
+* Check ID `azure.iam.subscription_transfer_blocked`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 5.25
+* How to fix it. In Subscriptions, Manage policies, block subscriptions leaving and entering the tenant, and list only the exempted users who need it.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Tenant policy for moving subscriptions in and out of the tenant | `see permissions command` | `az rest --method get --url 'https://management.azure.com/providers/Microsoft.Subscription/policies/default?api-version=2021-10-01'` |
+
+#### User Access Administrator is not permanently assigned at subscription scope or above
+
+* Check ID `azure.iam.user_access_admin_restricted`
+* Severity high
+* CIS mapping Microsoft Azure Foundations 5.3.3
+* How to fix it. Remove standing User Access Administrator assignments. Global Administrators who elevated access at root scope should remove it straight after use.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Role assignments at subscription scope and above | `Microsoft.Authorization/roleAssignments/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Authorization/roleAssignments?$filter=atScope()&api-version=2022-04-01'` |
+| Role definitions | `Microsoft.Authorization/roleDefinitions/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01'` |
 
 ### App Service
+
+#### App Service authentication is enabled where apps should not be anonymous
+
+* Check ID `azure.appservice.authentication`
+* Severity low
+* CIS mapping CloudReview Azure extended checks, Microsoft Azure Compute Services
+* How to fix it. Turn on App Service authentication with Entra ID for internal apps, or confirm the app authenticates users itself.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01'` |
+| App Service authentication settings (names of settings only, no secret values) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url 'https://management.azure.com<resource-id>/config/authsettingsV2?api-version=2025-05-01'` |
+
+#### App Service apps that need it require client certificates
+
+* Check ID `azure.appservice.client_certificates`
+* Severity low
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Turn on incoming client certificates where callers can present them.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| App Service: App Service apps that need it require client certificates | `Microsoft.Web/sites/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01'` |
+
+#### App Service CORS does not allow every origin
+
+* Check ID `azure.appservice.cors_not_wildcard`
+* Severity medium
+* CIS mapping CloudReview Azure extended checks, Microsoft Azure Compute Services
+* How to fix it. Replace '*' in CORS allowed origins with the specific origins that need access.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01'` |
+| App Service site configuration (no app settings or secrets) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url 'https://management.azure.com<resource-id>/config/web?api-version=2025-05-01'` |
 
 #### FTP is disabled or FTPS only
 
@@ -972,8 +1772,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01"` |
-| App Service site configuration (no app settings or secrets) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url "https://management.azure.com<resource-id>/config/web?api-version=2025-05-01"` |
+| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01'` |
+| App Service site configuration (no app settings or secrets) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url 'https://management.azure.com<resource-id>/config/web?api-version=2025-05-01'` |
 
 #### HTTP 2.0 is enabled
 
@@ -984,8 +1784,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01"` |
-| App Service site configuration (no app settings or secrets) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url "https://management.azure.com<resource-id>/config/web?api-version=2025-05-01"` |
+| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01'` |
+| App Service site configuration (no app settings or secrets) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url 'https://management.azure.com<resource-id>/config/web?api-version=2025-05-01'` |
 
 #### HTTPS only is enabled
 
@@ -996,7 +1796,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01"` |
+| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01'` |
 
 #### A managed identity is assigned
 
@@ -1007,7 +1807,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01"` |
+| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01'` |
 
 #### Minimum inbound TLS version is 1.2 or higher
 
@@ -1018,8 +1818,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01"` |
-| App Service site configuration (no app settings or secrets) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url "https://management.azure.com<resource-id>/config/web?api-version=2025-05-01"` |
+| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01'` |
+| App Service site configuration (no app settings or secrets) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url 'https://management.azure.com<resource-id>/config/web?api-version=2025-05-01'` |
 
 #### Public network access is disabled or restricted
 
@@ -1030,8 +1830,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01"` |
-| App Service site configuration (no app settings or secrets) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url "https://management.azure.com<resource-id>/config/web?api-version=2025-05-01"` |
+| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01'` |
+| App Service site configuration (no app settings or secrets) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url 'https://management.azure.com<resource-id>/config/web?api-version=2025-05-01'` |
 
 #### Remote debugging is off
 
@@ -1042,8 +1842,34 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01"` |
-| App Service site configuration (no app settings or secrets) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url "https://management.azure.com<resource-id>/config/web?api-version=2025-05-01"` |
+| List App Service and Function apps | `Microsoft.Web/sites/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Web/sites?api-version=2025-05-01'` |
+| App Service site configuration (no app settings or secrets) | `Microsoft.Web/sites/config/Read` | `az rest --method get --url 'https://management.azure.com<resource-id>/config/web?api-version=2025-05-01'` |
+
+### Azure AI services
+
+#### Azure AI services (including Azure OpenAI) disable API key authentication
+
+* Check ID `azure.ai.local_auth_disabled`
+* Severity high
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Set disableLocalAuth to true and use Entra ID. Leaked API keys give direct model and data access.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Azure AI services: Azure AI services (including Azure OpenAI) disable API key authentication | `Microsoft.CognitiveServices/accounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.CognitiveServices/accounts?api-version=2026-11-01'` |
+
+#### Azure AI services are not open to the whole internet
+
+* Check ID `azure.ai.network_restricted`
+* Severity medium
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Disable public network access or restrict the firewall to selected networks.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Azure AI services: Azure AI services are not open to the whole internet | `Microsoft.CognitiveServices/accounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.CognitiveServices/accounts?api-version=2026-11-01'` |
 
 ### Azure SQL
 
@@ -1056,8 +1882,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01"` |
-| SQL server auditing settings | `Microsoft.Sql/servers/auditingSettings/read` | `az rest --method get --url "https://management.azure.com<resource-id>/auditingSettings?api-version=2025-01-01"` |
+| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01'` |
+| SQL server auditing settings | `Microsoft.Sql/servers/auditingSettings/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/auditingSettings?api-version=2025-01-01'` |
 
 #### Auditing is enabled on SQL servers
 
@@ -1068,8 +1894,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01"` |
-| SQL server auditing settings | `Microsoft.Sql/servers/auditingSettings/read` | `az rest --method get --url "https://management.azure.com<resource-id>/auditingSettings?api-version=2025-01-01"` |
+| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01'` |
+| SQL server auditing settings | `Microsoft.Sql/servers/auditingSettings/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/auditingSettings?api-version=2025-01-01'` |
 
 #### Microsoft Defender for SQL is on for each server
 
@@ -1080,8 +1906,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01"` |
-| SQL server Defender alert policies | `Microsoft.Sql/servers/securityAlertPolicies/read` | `az rest --method get --url "https://management.azure.com<resource-id>/securityAlertPolicies?api-version=2025-01-01"` |
+| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01'` |
+| SQL server Defender alert policies | `Microsoft.Sql/servers/securityAlertPolicies/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/securityAlertPolicies?api-version=2025-01-01'` |
 
 #### An Entra ID administrator is configured
 
@@ -1092,8 +1918,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01"` |
-| SQL server Entra ID administrators | `Microsoft.Sql/servers/administrators/read` | `az rest --method get --url "https://management.azure.com<resource-id>/administrators?api-version=2025-01-01"` |
+| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01'` |
+| SQL server Entra ID administrators | `Microsoft.Sql/servers/administrators/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/administrators?api-version=2025-01-01'` |
 
 #### Microsoft Entra only authentication is enabled
 
@@ -1104,8 +1930,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01"` |
-| SQL server Entra only authentication | `Microsoft.Sql/servers/azureADOnlyAuthentications/read` | `az rest --method get --url "https://management.azure.com<resource-id>/azureADOnlyAuthentications?api-version=2025-01-01"` |
+| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01'` |
+| SQL server Entra only authentication | `Microsoft.Sql/servers/azureADOnlyAuthentications/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/azureADOnlyAuthentications?api-version=2025-01-01'` |
 
 #### No SQL firewall rule allows all Azure services or any IP
 
@@ -1116,8 +1942,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01"` |
-| SQL server firewall rules | `Microsoft.Sql/servers/firewallRules/read` | `az rest --method get --url "https://management.azure.com<resource-id>/firewallRules?api-version=2025-01-01"` |
+| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01'` |
+| SQL server firewall rules | `Microsoft.Sql/servers/firewallRules/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/firewallRules?api-version=2025-01-01'` |
 
 #### Minimum TLS version is 1.2 or higher
 
@@ -1128,7 +1954,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01"` |
+| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01'` |
 
 #### Public network access is disabled
 
@@ -1139,7 +1965,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01"` |
+| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01'` |
 
 #### TDE protector uses a customer managed key
 
@@ -1150,8 +1976,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01"` |
-| SQL server TDE protector | `Microsoft.Sql/servers/encryptionProtector/read` | `az rest --method get --url "https://management.azure.com<resource-id>/encryptionProtector?api-version=2025-01-01"` |
+| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01'` |
+| SQL server TDE protector | `Microsoft.Sql/servers/encryptionProtector/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/encryptionProtector?api-version=2025-01-01'` |
 
 #### Transparent data encryption is on for every database
 
@@ -1162,9 +1988,47 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01"` |
-| Databases on a SQL server | `Microsoft.Sql/servers/databases/read` | `az rest --method get --url "https://management.azure.com<resource-id>/databases?api-version=2025-01-01"` |
-| Transparent data encryption state of a database | `Microsoft.Sql/servers/databases/transparentDataEncryption/read` | `az rest --method get --url "https://management.azure.com<resource-id>/transparentDataEncryption?api-version=2025-01-01"` |
+| List Azure SQL logical servers | `Microsoft.Sql/servers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Sql/servers?api-version=2025-01-01'` |
+| Databases on a SQL server | `Microsoft.Sql/servers/databases/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/databases?api-version=2025-01-01'` |
+| Transparent data encryption state of a database | `Microsoft.Sql/servers/databases/transparentDataEncryption/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/transparentDataEncryption?api-version=2025-01-01'` |
+
+### Container Registry
+
+#### Container registries have the admin user disabled
+
+* Check ID `azure.acr.admin_user_disabled`
+* Severity high
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Disable the admin user and use Entra ID identities with AcrPull or AcrPush.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Container Registry: Container registries have the admin user disabled | `Microsoft.ContainerRegistry/registries/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.ContainerRegistry/registries?api-version=2026-11-01'` |
+
+#### Container registries do not allow anonymous pull
+
+* Check ID `azure.acr.no_anonymous_pull`
+* Severity high
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Turn off anonymous pull.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Container Registry: Container registries do not allow anonymous pull | `Microsoft.ContainerRegistry/registries/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.ContainerRegistry/registries?api-version=2026-11-01'` |
+
+#### Container registries are not open to the internet
+
+* Check ID `azure.acr.public_network_disabled`
+* Severity medium
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Disable public network access or set the firewall default action to Deny (Premium tier).
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Container Registry: Container registries are not open to the internet | `Microsoft.ContainerRegistry/registries/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.ContainerRegistry/registries?api-version=2026-11-01'` |
 
 ### Cosmos DB
 
@@ -1177,7 +2041,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Cosmos DB accounts | `Microsoft.DocumentDB/databaseAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DocumentDB/databaseAccounts?api-version=2026-07-15"` |
+| List Cosmos DB accounts | `Microsoft.DocumentDB/databaseAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DocumentDB/databaseAccounts?api-version=2026-07-15'` |
 
 #### Key based metadata write access is disabled
 
@@ -1188,7 +2052,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Cosmos DB accounts | `Microsoft.DocumentDB/databaseAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DocumentDB/databaseAccounts?api-version=2026-07-15"` |
+| List Cosmos DB accounts | `Microsoft.DocumentDB/databaseAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DocumentDB/databaseAccounts?api-version=2026-07-15'` |
 
 #### Cosmos DB restricts network access
 
@@ -1199,31 +2063,81 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Cosmos DB accounts | `Microsoft.DocumentDB/databaseAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DocumentDB/databaseAccounts?api-version=2026-07-15"` |
+| List Cosmos DB accounts | `Microsoft.DocumentDB/databaseAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DocumentDB/databaseAccounts?api-version=2026-07-15'` |
+
+### Databricks
+
+#### Azure Databricks is deployed in a customer managed virtual network
+
+* Check ID `azure.databricks.custom_vnet`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 2.1.1
+* How to fix it. Deploy the workspace with VNet injection.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Databricks: Azure Databricks is deployed in a customer managed virtual network | `Microsoft.Databricks/workspaces/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Databricks/workspaces?api-version=2026-01-01'` |
+
+#### Azure Databricks 'No Public IP' is enabled
+
+* Check ID `azure.databricks.no_public_ip`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 2.1.9
+* How to fix it. Turn on secure cluster connectivity (No Public IP).
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Databricks: Azure Databricks 'No Public IP' is enabled | `Microsoft.Databricks/workspaces/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Databricks/workspaces?api-version=2026-01-01'` |
+
+#### Azure Databricks public network access is disabled
+
+* Check ID `azure.databricks.public_network_disabled`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 2.1.10
+* How to fix it. Set public network access to Disabled and use private endpoints.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Databricks: Azure Databricks public network access is disabled | `Microsoft.Databricks/workspaces/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Databricks/workspaces?api-version=2026-01-01'` |
 
 ### Defender for Cloud
+
+#### Defender for APIs is enabled
+
+* Check ID `azure.defender.apis`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 8.1.2.1
+* How to fix it. Turn on the Defender for APIs plan.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Defender for Cloud: Defender for APIs is enabled | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings/Api?api-version=2023-01-01'` |
 
 #### Defender for App Service is enabled (Standard tier)
 
 * Check ID `azure.defender.app_service`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations, Microsoft Azure Compute Services
+* CIS mapping Microsoft Azure Foundations 8.1.6.1, Microsoft Azure Compute Services
 * How to fix it. Defender for Cloud, Environment settings, the subscription, turn on Defender for App Service.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01"` |
+| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01'` |
 
 #### Defender for Azure SQL Databases is enabled (Standard tier)
 
 * Check ID `azure.defender.azure_sql`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations, Microsoft Azure Database Services
+* CIS mapping Microsoft Azure Foundations 8.1.7.3, Microsoft Azure Database Services
 * How to fix it. Defender for Cloud, Environment settings, the subscription, turn on Defender for Azure SQL Databases.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01"` |
+| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01'` |
 
 #### Microsoft Defender for Cloud Apps integration is enabled
 
@@ -1234,150 +2148,150 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud integration settings | `Microsoft.Security/settings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/settings?api-version=2022-05-01"` |
+| Defender for Cloud integration settings | `Microsoft.Security/settings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/settings?api-version=2022-05-01'` |
 
 #### Defender for Containers is enabled (Standard tier)
 
 * Check ID `azure.defender.containers`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 8.1.4.1
 * How to fix it. Defender for Cloud, Environment settings, the subscription, turn on Defender for Containers.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01"` |
+| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01'` |
 
 #### Defender for Azure Cosmos DB is enabled (Standard tier)
 
 * Check ID `azure.defender.cosmos_db`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations, Microsoft Azure Database Services
+* CIS mapping Microsoft Azure Foundations 8.1.7.1, Microsoft Azure Database Services
 * How to fix it. Defender for Cloud, Environment settings, the subscription, turn on Defender for Azure Cosmos DB.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01"` |
+| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01'` |
 
 #### Defender CSPM is enabled (Standard tier)
 
 * Check ID `azure.defender.cspm`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 8.1.1.1
 * How to fix it. Defender for Cloud, Environment settings, the subscription, turn on Defender CSPM.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01"` |
+| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01'` |
 
 #### Microsoft Defender for Endpoint integration is enabled
 
 * Check ID `azure.defender.endpoint_integration`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations, Microsoft Azure Compute Services
+* CIS mapping Microsoft Azure Foundations 8.1.3.3, Microsoft Azure Compute Services
 * How to fix it. Environment settings, Integrations, allow Defender for Endpoint to access your data.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud integration settings | `Microsoft.Security/settings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/settings?api-version=2022-05-01"` |
+| Defender for Cloud integration settings | `Microsoft.Security/settings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/settings?api-version=2022-05-01'` |
 
 #### Defender for Key Vault is enabled (Standard tier)
 
 * Check ID `azure.defender.key_vault`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 8.1.8.1
 * How to fix it. Defender for Cloud, Environment settings, the subscription, turn on Defender for Key Vault.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01"` |
+| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01'` |
 
 #### Email notification for high severity alerts is turned on
 
 * Check ID `azure.defender.notify_high_alerts`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 8.1.14
 * How to fix it. Email notifications, notify about alerts with High severity or lower.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud email notification settings | `Microsoft.Security/securityContacts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/securityContacts?api-version=2020-01-01-preview"` |
+| Defender for Cloud email notification settings | `Microsoft.Security/securityContacts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/securityContacts?api-version=2020-01-01-preview'` |
 
 #### Email notifications are sent to subscription owners
 
 * Check ID `azure.defender.notify_owners`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 8.1.12
 * How to fix it. Email notifications, send to all users with the Owner role.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud email notification settings | `Microsoft.Security/securityContacts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/securityContacts?api-version=2020-01-01-preview"` |
+| Defender for Cloud email notification settings | `Microsoft.Security/securityContacts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/securityContacts?api-version=2020-01-01-preview'` |
 
 #### Defender for open source relational databases is enabled (Standard tier)
 
 * Check ID `azure.defender.oss_databases`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations, Microsoft Azure Database Services
+* CIS mapping Microsoft Azure Foundations 8.1.7.2, Microsoft Azure Database Services
 * How to fix it. Defender for Cloud, Environment settings, the subscription, turn on Defender for open source relational databases.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01"` |
+| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01'` |
 
 #### Defender for Resource Manager is enabled (Standard tier)
 
 * Check ID `azure.defender.resource_manager`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 8.1.9.1
 * How to fix it. Defender for Cloud, Environment settings, the subscription, turn on Defender for Resource Manager.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01"` |
+| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01'` |
 
 #### Additional email addresses are configured for security alerts
 
 * Check ID `azure.defender.security_contact_email`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 8.1.13
 * How to fix it. Defender for Cloud, Environment settings, Email notifications, add a security team address.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud email notification settings | `Microsoft.Security/securityContacts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/securityContacts?api-version=2020-01-01-preview"` |
+| Defender for Cloud email notification settings | `Microsoft.Security/securityContacts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/securityContacts?api-version=2020-01-01-preview'` |
 
 #### Defender for Servers is enabled (Standard tier)
 
 * Check ID `azure.defender.servers`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations, Microsoft Azure Compute Services
+* CIS mapping Microsoft Azure Foundations 8.1.3.1, Microsoft Azure Compute Services
 * How to fix it. Defender for Cloud, Environment settings, the subscription, turn on Defender for Servers.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01"` |
+| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01'` |
 
 #### Defender for SQL servers on machines is enabled (Standard tier)
 
 * Check ID `azure.defender.sql_on_machines`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations, Microsoft Azure Database Services
+* CIS mapping Microsoft Azure Foundations 8.1.7.4, Microsoft Azure Database Services
 * How to fix it. Defender for Cloud, Environment settings, the subscription, turn on Defender for SQL servers on machines.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01"` |
+| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01'` |
 
 #### Defender for Storage is enabled (Standard tier)
 
 * Check ID `azure.defender.storage`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations, Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Foundations 8.1.5.1, Microsoft Azure Storage Services
 * How to fix it. Defender for Cloud, Environment settings, the subscription, turn on Defender for Storage.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01"` |
+| Defender for Cloud plan per resource type | `Microsoft.Security/pricings/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Security/pricings?api-version=2023-01-01'` |
 
 ### Disks
 
@@ -1390,7 +2304,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List managed disks | `Microsoft.Compute/disks/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/disks?api-version=2026-03-02"` |
+| List managed disks | `Microsoft.Compute/disks/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/disks?api-version=2026-03-02'` |
 
 #### Managed disks do not allow public network import or export
 
@@ -1401,7 +2315,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List managed disks | `Microsoft.Compute/disks/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/disks?api-version=2026-03-02"` |
+| List managed disks | `Microsoft.Compute/disks/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/disks?api-version=2026-03-02'` |
 
 #### Unattached managed disks are reviewed
 
@@ -1412,123 +2326,119 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List managed disks | `Microsoft.Compute/disks/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/disks?api-version=2026-03-02"` |
+| List managed disks | `Microsoft.Compute/disks/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/disks?api-version=2026-03-02'` |
 
-### Entra ID
+### Event Hubs
 
-#### Guest user access is restricted to their own directory objects
+#### Event Hubs namespaces disable SAS key authentication
 
-* Check ID `azure.entra.guest_access_restricted`
+* Check ID `azure.eventhub.local_auth_disabled`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
-* How to fix it. External Identities, External collaboration settings, set guest access to the most restricted option.
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Set disableLocalAuth to true and grant access with Entra ID roles.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Entra ID tenant wide user settings | `Graph Policy.Read.All` | `az rest --method get --url "https://graph.microsoft.com/v1.0/policies/authorizationPolicy"` |
-
-#### Only administrators can invite guest users
-
-* Check ID `azure.entra.guest_invites_restricted`
-* Severity medium
-* CIS mapping Microsoft Azure Foundations
-* How to fix it. External collaboration settings, allow invites only from users in specific admin roles.
-
-| What it reads | Azure permission | Equivalent Azure CLI command |
-|---|---|---|
-| Entra ID tenant wide user settings | `Graph Policy.Read.All` | `az rest --method get --url "https://graph.microsoft.com/v1.0/policies/authorizationPolicy"` |
-
-#### Security defaults are enabled, or Conditional Access policies are in force
-
-* Check ID `azure.entra.security_defaults_or_ca`
-* Severity high
-* CIS mapping Microsoft Azure Foundations
-* How to fix it. Enable security defaults, or build Conditional Access policies that require MFA for all users.
-
-| What it reads | Azure permission | Equivalent Azure CLI command |
-|---|---|---|
-| Entra ID security defaults state | `Graph Policy.Read.All` | `az rest --method get --url "https://graph.microsoft.com/v1.0/policies/identitySecurityDefaultsEnforcementPolicy"` |
-| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url "https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies"` |
-
-#### Users cannot create security groups
-
-* Check ID `azure.entra.users_cannot_create_security_groups`
-* Severity low
-* CIS mapping Microsoft Azure Foundations
-* How to fix it. Groups, General, set 'Users can create security groups' to No.
-
-| What it reads | Azure permission | Equivalent Azure CLI command |
-|---|---|---|
-| Entra ID tenant wide user settings | `Graph Policy.Read.All` | `az rest --method get --url "https://graph.microsoft.com/v1.0/policies/authorizationPolicy"` |
-
-#### Non admin users cannot create tenants
-
-* Check ID `azure.entra.users_cannot_create_tenants`
-* Severity low
-* CIS mapping Microsoft Azure Foundations
-* How to fix it. User settings, set 'Restrict non-admin users from creating tenants' to Yes.
-
-| What it reads | Azure permission | Equivalent Azure CLI command |
-|---|---|---|
-| Entra ID tenant wide user settings | `Graph Policy.Read.All` | `az rest --method get --url "https://graph.microsoft.com/v1.0/policies/authorizationPolicy"` |
-
-#### Users cannot register applications
-
-* Check ID `azure.entra.users_cannot_register_apps`
-* Severity medium
-* CIS mapping Microsoft Azure Foundations
-* How to fix it. User settings, set 'Users can register applications' to No.
-
-| What it reads | Azure permission | Equivalent Azure CLI command |
-|---|---|---|
-| Entra ID tenant wide user settings | `Graph Policy.Read.All` | `az rest --method get --url "https://graph.microsoft.com/v1.0/policies/authorizationPolicy"` |
+| Event Hubs: Event Hubs namespaces disable SAS key authentication | `Microsoft.EventHub/namespaces/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.EventHub/namespaces?api-version=2026-01-01'` |
 
 ### Key Vault
+
+#### Key Vault certificates are valid for 12 months or less
+
+* Check ID `azure.keyvault.certificate_validity`
+* Severity low
+* **Opt-in.** Runs only when `keyvault_items` is switched on
+* CIS mapping Microsoft Azure Foundations 8.3.11
+* How to fix it. Issue certificates with a validity of 12 months or less and auto renew them.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List key vaults (management plane only) | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-15'` |
+| Key Vault certificates (metadata only) | `Microsoft.KeyVault/vaults/certificates/read (data action)` | `az rest --method get --resource https://vault.azure.net --url 'https://<vault-name>.vault.azure.net/certificates?api-version=2026-04-01'` |
+
+#### Every enabled Key Vault key has an expiry date
+
+* Check ID `azure.keyvault.key_expiry`
+* Severity medium
+* **Opt-in.** Runs only when `keyvault_items` is switched on
+* CIS mapping Microsoft Azure Foundations 8.3.1
+* How to fix it. Set an expiry date on each key and use a rotation policy.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List key vaults (management plane only) | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-15'` |
+| Key Vault keys (metadata only) | `Microsoft.KeyVault/vaults/keys/read (data action)` | `az rest --method get --resource https://vault.azure.net --url 'https://<vault-name>.vault.azure.net/keys?api-version=2026-04-01'` |
 
 #### Audit logging is enabled for key vaults
 
 * Check ID `azure.keyvault.logging`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.1.4
 * How to fix it. Add a diagnostic setting that sends AuditEvent (or the audit category group) to a workspace or storage.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List key vaults (management plane only) | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-15"` |
-| Diagnostic settings of a resource | `Microsoft.Insights/DiagnosticSettings/Read` | `az rest --method get --url "https://management.azure.com<resource-id>/providers/Microsoft.Insights/diagnosticSettings?api-version=2021-05-01-preview"` |
+| List key vaults (management plane only) | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-15'` |
+| Diagnostic settings of a resource | `Microsoft.Insights/DiagnosticSettings/Read` | `az rest --method get --url 'https://management.azure.com<resource-id>/providers/Microsoft.Insights/diagnosticSettings?api-version=2021-05-01-preview'` |
 
 #### Key vaults disable public network access or use private endpoints
 
 * Check ID `azure.keyvault.private_access`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 8.3.7
 * How to fix it. Disable public network access and add a private endpoint, or restrict the firewall to selected networks.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List key vaults (management plane only) | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-15"` |
+| List key vaults (management plane only) | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-15'` |
+
+#### Key vaults are reached through private endpoints
+
+* Check ID `azure.keyvault.private_endpoints`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 8.3.8
+* How to fix it. Add a private endpoint to the vault.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Key Vault: Key vaults are reached through private endpoints | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-01'` |
 
 #### Key vaults have soft delete and purge protection enabled
 
 * Check ID `azure.keyvault.purge_protection`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 8.3.5
 * How to fix it. Enable purge protection on the vault. It cannot be turned off afterwards.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List key vaults (management plane only) | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-15"` |
+| List key vaults (management plane only) | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-15'` |
 
 #### Key vaults use the Azure RBAC permission model
 
 * Check ID `azure.keyvault.rbac`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 8.3.6
 * How to fix it. Switch the vault access configuration to Azure role based access control.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List key vaults (management plane only) | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-15"` |
+| List key vaults (management plane only) | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-15'` |
+
+#### Every enabled Key Vault secret has an expiry date
+
+* Check ID `azure.keyvault.secret_expiry`
+* Severity medium
+* **Opt-in.** Runs only when `keyvault_items` is switched on
+* CIS mapping Microsoft Azure Foundations 8.3.3
+* How to fix it. Set an expiry date on each secret and rotate it before then.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List key vaults (management plane only) | `Microsoft.KeyVault/vaults/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.KeyVault/vaults?api-version=2026-05-15'` |
+| Key Vault secrets (metadata only, never values) | `Microsoft.KeyVault/vaults/secrets/readMetadata/action (data action)` | `az rest --method get --resource https://vault.azure.net --url 'https://<vault-name>.vault.azure.net/secrets?api-version=2026-04-01'` |
 
 ### Monitor
 
@@ -1536,122 +2446,133 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `azure.monitor.activity_log_export`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.1.1
 * How to fix it. Monitor, Activity log, Export, send Administrative, Alert, Policy and Security to a workspace or storage.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Subscription activity log diagnostic settings | `Microsoft.Insights/DiagnosticSettings/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/diagnosticSettings?api-version=2021-05-01-preview"` |
+| Subscription activity log diagnostic settings | `Microsoft.Insights/DiagnosticSettings/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/diagnosticSettings?api-version=2021-05-01-preview'` |
 
 #### An activity log alert exists for 'Create or update network security group'
 
 * Check ID `azure.monitor.alert_nsg_create_update`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.2.3
 * How to fix it. Monitor, Alerts, create an activity log alert on operation Microsoft.Network/networkSecurityGroups/write scoped to the subscription.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01"` |
+| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01'` |
 
 #### An activity log alert exists for 'Delete network security group'
 
 * Check ID `azure.monitor.alert_nsg_delete`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.2.4
 * How to fix it. Monitor, Alerts, create an activity log alert on operation Microsoft.Network/networkSecurityGroups/delete scoped to the subscription.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01"` |
+| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01'` |
 
 #### An activity log alert exists for 'Create policy assignment'
 
 * Check ID `azure.monitor.alert_policy_assignment_create`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.2.1
 * How to fix it. Monitor, Alerts, create an activity log alert on operation Microsoft.Authorization/policyAssignments/write scoped to the subscription.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01"` |
+| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01'` |
 
 #### An activity log alert exists for 'Delete policy assignment'
 
 * Check ID `azure.monitor.alert_policy_assignment_delete`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.2.2
 * How to fix it. Monitor, Alerts, create an activity log alert on operation Microsoft.Authorization/policyAssignments/delete scoped to the subscription.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01"` |
+| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01'` |
 
 #### An activity log alert exists for 'Create or update public IP address'
 
 * Check ID `azure.monitor.alert_public_ip_create_update`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.2.9
 * How to fix it. Monitor, Alerts, create an activity log alert on operation Microsoft.Network/publicIPAddresses/write scoped to the subscription.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01"` |
+| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01'` |
 
 #### An activity log alert exists for 'Delete public IP address'
 
 * Check ID `azure.monitor.alert_public_ip_delete`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.2.10
 * How to fix it. Monitor, Alerts, create an activity log alert on operation Microsoft.Network/publicIPAddresses/delete scoped to the subscription.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01"` |
+| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01'` |
 
 #### An activity log alert exists for 'Create or update security solution'
 
 * Check ID `azure.monitor.alert_security_solution_create_update`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.2.5
 * How to fix it. Monitor, Alerts, create an activity log alert on operation Microsoft.Security/securitySolutions/write scoped to the subscription.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01"` |
+| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01'` |
 
 #### An activity log alert exists for 'Delete security solution'
 
 * Check ID `azure.monitor.alert_security_solution_delete`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.2.6
 * How to fix it. Monitor, Alerts, create an activity log alert on operation Microsoft.Security/securitySolutions/delete scoped to the subscription.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01"` |
+| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01'` |
+
+#### An activity log alert exists for Service Health
+
+* Check ID `azure.monitor.alert_service_health`
+* Severity low
+* CIS mapping Microsoft Azure Foundations 6.1.2.11
+* How to fix it. Create a Service Health alert for the subscription.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01'` |
 
 #### An activity log alert exists for 'Create or update SQL server firewall rule'
 
 * Check ID `azure.monitor.alert_sql_firewall_create_update`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.2.7
 * How to fix it. Monitor, Alerts, create an activity log alert on operation Microsoft.Sql/servers/firewallRules/write scoped to the subscription.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01"` |
+| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01'` |
 
 #### An activity log alert exists for 'Delete SQL server firewall rule'
 
 * Check ID `azure.monitor.alert_sql_firewall_delete`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 6.1.2.8
 * How to fix it. Monitor, Alerts, create an activity log alert on operation Microsoft.Sql/servers/firewallRules/delete scoped to the subscription.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01"` |
+| Activity log alert rules | `Microsoft.Insights/ActivityLogAlerts/Read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Insights/activityLogAlerts?api-version=2020-10-01'` |
 
 ### MySQL
 
@@ -1664,8 +2585,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List MySQL flexible servers | `Microsoft.DBforMySQL/flexibleServers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforMySQL/flexibleServers?api-version=2024-12-30"` |
-| MySQL server parameters | `Microsoft.DBforMySQL/flexibleServers/configurations/read` | `az rest --method get --url "https://management.azure.com<resource-id>/configurations?api-version=2024-12-30"` |
+| List MySQL flexible servers | `Microsoft.DBforMySQL/flexibleServers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforMySQL/flexibleServers?api-version=2024-12-30'` |
+| MySQL server parameters | `Microsoft.DBforMySQL/flexibleServers/configurations/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/configurations?api-version=2024-12-30'` |
 
 #### audit_log_enabled is ON
 
@@ -1676,8 +2597,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List MySQL flexible servers | `Microsoft.DBforMySQL/flexibleServers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforMySQL/flexibleServers?api-version=2024-12-30"` |
-| MySQL server parameters | `Microsoft.DBforMySQL/flexibleServers/configurations/read` | `az rest --method get --url "https://management.azure.com<resource-id>/configurations?api-version=2024-12-30"` |
+| List MySQL flexible servers | `Microsoft.DBforMySQL/flexibleServers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforMySQL/flexibleServers?api-version=2024-12-30'` |
+| MySQL server parameters | `Microsoft.DBforMySQL/flexibleServers/configurations/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/configurations?api-version=2024-12-30'` |
 
 #### require_secure_transport is ON
 
@@ -1688,8 +2609,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List MySQL flexible servers | `Microsoft.DBforMySQL/flexibleServers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforMySQL/flexibleServers?api-version=2024-12-30"` |
-| MySQL server parameters | `Microsoft.DBforMySQL/flexibleServers/configurations/read` | `az rest --method get --url "https://management.azure.com<resource-id>/configurations?api-version=2024-12-30"` |
+| List MySQL flexible servers | `Microsoft.DBforMySQL/flexibleServers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforMySQL/flexibleServers?api-version=2024-12-30'` |
+| MySQL server parameters | `Microsoft.DBforMySQL/flexibleServers/configurations/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/configurations?api-version=2024-12-30'` |
 
 #### Only TLS 1.2 or later is allowed
 
@@ -1700,89 +2621,196 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List MySQL flexible servers | `Microsoft.DBforMySQL/flexibleServers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforMySQL/flexibleServers?api-version=2024-12-30"` |
-| MySQL server parameters | `Microsoft.DBforMySQL/flexibleServers/configurations/read` | `az rest --method get --url "https://management.azure.com<resource-id>/configurations?api-version=2024-12-30"` |
+| List MySQL flexible servers | `Microsoft.DBforMySQL/flexibleServers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforMySQL/flexibleServers?api-version=2024-12-30'` |
+| MySQL server parameters | `Microsoft.DBforMySQL/flexibleServers/configurations/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/configurations?api-version=2024-12-30'` |
 
 ### Networking
+
+#### Application Gateways have HTTP2 enabled
+
+* Check ID `azure.network.appgw_http2`
+* Severity low
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 7.13
+* How to fix it. Turn on HTTP2 in the gateway configuration.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Networking: Application Gateways have HTTP2 enabled | `Microsoft.Network/applicationGateways/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/applicationGateways?api-version=2026-05-01'` |
+
+#### Application Gateway SSL policy requires TLS 1.2 or later
+
+* Check ID `azure.network.appgw_tls`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 7.12
+* How to fix it. Use the predefined policy AppGwSslPolicy20220101 or a custom policy with minimum TLSv1_2.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Networking: Application Gateway SSL policy requires TLS 1.2 or later | `Microsoft.Network/applicationGateways/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/applicationGateways?api-version=2026-05-01'` |
+
+#### Application Gateways have the Web Application Firewall enabled
+
+* Check ID `azure.network.appgw_waf`
+* Severity high
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 7.10
+* How to fix it. Use the WAF_v2 tier and associate a WAF policy in prevention mode.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Networking: Application Gateways have the Web Application Firewall enabled | `Microsoft.Network/applicationGateways/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/applicationGateways?api-version=2026-05-01'` |
 
 #### An Azure Bastion host exists for administrative access
 
 * Check ID `azure.network.bastion_present`
 * Severity info
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 8.4.1
 * How to fix it. Deploy Azure Bastion and remove direct RDP and SSH exposure.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Azure Bastion hosts | `Microsoft.Network/bastionHosts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/bastionHosts?api-version=2026-05-01"` |
+| List Azure Bastion hosts | `Microsoft.Network/bastionHosts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/bastionHosts?api-version=2026-05-01'` |
+
+#### Virtual networks have Azure DDoS Network Protection
+
+* Check ID `azure.network.ddos_protection`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 8.5
+* How to fix it. Associate a DDoS protection plan with virtual networks that have public endpoints.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Networking: Virtual networks have Azure DDoS Network Protection | `Microsoft.Network/virtualNetworks/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/virtualNetworks?api-version=2026-05-01'` |
 
 #### Flow log retention is 90 days or more
 
 * Check ID `azure.network.flow_log_retention`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 7.5
 * How to fix it. Set the flow log retention policy to 90 days or more, or 0 for indefinite.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Network Watchers | `Microsoft.Network/networkWatchers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkWatchers?api-version=2026-05-01"` |
-| Flow logs of a Network Watcher | `Microsoft.Network/networkWatchers/flowLogs/read` | `az rest --method get --url "https://management.azure.com<resource-id>/flowLogs?api-version=2026-05-01"` |
+| List Network Watchers | `Microsoft.Network/networkWatchers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkWatchers?api-version=2026-05-01'` |
+| Flow logs of a Network Watcher | `Microsoft.Network/networkWatchers/flowLogs/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/flowLogs?api-version=2026-05-01'` |
 
 #### HTTP and HTTPS access from the internet is evaluated and restricted
 
 * Check ID `azure.network.http_restricted`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 7.4
 * How to fix it. Remove the rule or restrict its source to known addresses. Use Azure Bastion for admin access.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List network security groups | `Microsoft.Network/networkSecurityGroups/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkSecurityGroups?api-version=2026-05-01"` |
+| List network security groups | `Microsoft.Network/networkSecurityGroups/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkSecurityGroups?api-version=2026-05-01'` |
 
 #### Network Watcher is enabled in every region that has network resources
 
 * Check ID `azure.network.network_watcher`
 * Severity low
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 7.6
 * How to fix it. Enable Network Watcher for each listed region.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List Network Watchers | `Microsoft.Network/networkWatchers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkWatchers?api-version=2026-05-01"` |
-| List network security groups | `Microsoft.Network/networkSecurityGroups/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkSecurityGroups?api-version=2026-05-01"` |
+| List Network Watchers | `Microsoft.Network/networkWatchers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkWatchers?api-version=2026-05-01'` |
+| List network security groups | `Microsoft.Network/networkSecurityGroups/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkSecurityGroups?api-version=2026-05-01'` |
+
+#### Network interfaces with IP forwarding are known appliances
+
+* Check ID `azure.network.nic_ip_forwarding`
+* Severity low
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Turn off IP forwarding unless the VM is a network appliance.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Networking: Network interfaces with IP forwarding are known appliances | `Microsoft.Network/networkInterfaces/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkInterfaces?api-version=2026-05-01'` |
+
+#### No Basic SKU public IP addresses remain
+
+* Check ID `azure.network.no_basic_public_ip`
+* Severity medium
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Upgrade Basic public IPs to Standard. Basic SKU public IPs are retired and open by default.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Networking: No Basic SKU public IP addresses remain | `Microsoft.Network/publicIPAddresses/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/publicIPAddresses?api-version=2026-05-01'` |
 
 #### RDP access from the internet is restricted
 
 * Check ID `azure.network.rdp_restricted`
 * Severity high
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 7.1
 * How to fix it. Remove the rule or restrict its source to known addresses. Use Azure Bastion for admin access.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List network security groups | `Microsoft.Network/networkSecurityGroups/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkSecurityGroups?api-version=2026-05-01"` |
+| List network security groups | `Microsoft.Network/networkSecurityGroups/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkSecurityGroups?api-version=2026-05-01'` |
 
 #### SSH access from the internet is restricted
 
 * Check ID `azure.network.ssh_restricted`
 * Severity high
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 7.2
 * How to fix it. Remove the rule or restrict its source to known addresses. Use Azure Bastion for admin access.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List network security groups | `Microsoft.Network/networkSecurityGroups/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkSecurityGroups?api-version=2026-05-01"` |
+| List network security groups | `Microsoft.Network/networkSecurityGroups/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkSecurityGroups?api-version=2026-05-01'` |
+
+#### Subnets are associated with a network security group
+
+* Check ID `azure.network.subnets_have_nsg`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 7.11
+* How to fix it. Associate an NSG with every subnet except those Azure does not allow (gateway, firewall, route server).
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List virtual networks and subnets | `Microsoft.Network/virtualNetworks/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/virtualNetworks?api-version=2026-05-01'` |
 
 #### UDP access from the internet is restricted
 
 * Check ID `azure.network.udp_restricted`
 * Severity medium
-* CIS mapping Microsoft Azure Foundations
+* CIS mapping Microsoft Azure Foundations 7.3
 * How to fix it. Remove the rule or restrict its source to known addresses. Use Azure Bastion for admin access.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List network security groups | `Microsoft.Network/networkSecurityGroups/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkSecurityGroups?api-version=2026-05-01"` |
+| List network security groups | `Microsoft.Network/networkSecurityGroups/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/networkSecurityGroups?api-version=2026-05-01'` |
+
+#### WAF policies include bot protection
+
+* Check ID `azure.network.waf_bot_protection`
+* Severity low
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 7.15
+* How to fix it. Add the Microsoft_BotManagerRuleSet managed rule set.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Networking: WAF policies include bot protection | `Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies?api-version=2026-05-01'` |
+
+#### WAF policies inspect request bodies
+
+* Check ID `azure.network.waf_request_body_inspection`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 7.14
+* How to fix it. Turn on request body inspection in the WAF policy settings.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Networking: WAF policies inspect request bodies | `Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies?api-version=2026-05-01'` |
 
 ### PostgreSQL
 
@@ -1795,8 +2823,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List PostgreSQL flexible servers | `Microsoft.DBforPostgreSQL/flexibleServers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforPostgreSQL/flexibleServers?api-version=2026-10-01"` |
-| PostgreSQL server parameters | `Microsoft.DBforPostgreSQL/flexibleServers/configurations/read` | `az rest --method get --url "https://management.azure.com<resource-id>/configurations?api-version=2026-10-01"` |
+| List PostgreSQL flexible servers | `Microsoft.DBforPostgreSQL/flexibleServers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforPostgreSQL/flexibleServers?api-version=2026-10-01'` |
+| PostgreSQL server parameters | `Microsoft.DBforPostgreSQL/flexibleServers/configurations/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/configurations?api-version=2026-10-01'` |
 
 #### log_connections is ON
 
@@ -1807,8 +2835,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List PostgreSQL flexible servers | `Microsoft.DBforPostgreSQL/flexibleServers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforPostgreSQL/flexibleServers?api-version=2026-10-01"` |
-| PostgreSQL server parameters | `Microsoft.DBforPostgreSQL/flexibleServers/configurations/read` | `az rest --method get --url "https://management.azure.com<resource-id>/configurations?api-version=2026-10-01"` |
+| List PostgreSQL flexible servers | `Microsoft.DBforPostgreSQL/flexibleServers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforPostgreSQL/flexibleServers?api-version=2026-10-01'` |
+| PostgreSQL server parameters | `Microsoft.DBforPostgreSQL/flexibleServers/configurations/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/configurations?api-version=2026-10-01'` |
 
 #### Log file retention is more than 3 days
 
@@ -1819,8 +2847,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List PostgreSQL flexible servers | `Microsoft.DBforPostgreSQL/flexibleServers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforPostgreSQL/flexibleServers?api-version=2026-10-01"` |
-| PostgreSQL server parameters | `Microsoft.DBforPostgreSQL/flexibleServers/configurations/read` | `az rest --method get --url "https://management.azure.com<resource-id>/configurations?api-version=2026-10-01"` |
+| List PostgreSQL flexible servers | `Microsoft.DBforPostgreSQL/flexibleServers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforPostgreSQL/flexibleServers?api-version=2026-10-01'` |
+| PostgreSQL server parameters | `Microsoft.DBforPostgreSQL/flexibleServers/configurations/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/configurations?api-version=2026-10-01'` |
 
 #### PostgreSQL firewall does not allow all Azure services or any IP
 
@@ -1831,8 +2859,8 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List PostgreSQL flexible servers | `Microsoft.DBforPostgreSQL/flexibleServers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforPostgreSQL/flexibleServers?api-version=2026-10-01"` |
-| PostgreSQL firewall rules | `Microsoft.DBforPostgreSQL/flexibleServers/firewallRules/read` | `az rest --method get --url "https://management.azure.com<resource-id>/firewallRules?api-version=2026-10-01"` |
+| List PostgreSQL flexible servers | `Microsoft.DBforPostgreSQL/flexibleServers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforPostgreSQL/flexibleServers?api-version=2026-10-01'` |
+| PostgreSQL firewall rules | `Microsoft.DBforPostgreSQL/flexibleServers/firewallRules/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/firewallRules?api-version=2026-10-01'` |
 
 #### require_secure_transport is ON
 
@@ -1843,8 +2871,48 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List PostgreSQL flexible servers | `Microsoft.DBforPostgreSQL/flexibleServers/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforPostgreSQL/flexibleServers?api-version=2026-10-01"` |
-| PostgreSQL server parameters | `Microsoft.DBforPostgreSQL/flexibleServers/configurations/read` | `az rest --method get --url "https://management.azure.com<resource-id>/configurations?api-version=2026-10-01"` |
+| List PostgreSQL flexible servers | `Microsoft.DBforPostgreSQL/flexibleServers/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.DBforPostgreSQL/flexibleServers?api-version=2026-10-01'` |
+| PostgreSQL server parameters | `Microsoft.DBforPostgreSQL/flexibleServers/configurations/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/configurations?api-version=2026-10-01'` |
+
+### Redis
+
+#### Azure Cache for Redis access keys are disabled in favour of Entra ID
+
+* Check ID `azure.redis.entra_auth`
+* Severity medium
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Use Entra ID authentication and disable access key authentication.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Redis: Azure Cache for Redis access keys are disabled in favour of Entra ID | `Microsoft.Cache/redis/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Cache/redis?api-version=2024-11-01'` |
+
+#### Azure Cache for Redis allows only TLS 1.2 connections
+
+* Check ID `azure.redis.tls_only`
+* Severity high
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Turn off the non TLS port and set the minimum TLS version to 1.2.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Redis: Azure Cache for Redis allows only TLS 1.2 connections | `Microsoft.Cache/redis/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Cache/redis?api-version=2024-11-01'` |
+
+### Service Bus
+
+#### Service Bus namespaces disable SAS key authentication
+
+* Check ID `azure.servicebus.local_auth_disabled`
+* Severity medium
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Set disableLocalAuth to true and grant access with Entra ID roles.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Service Bus: Service Bus namespaces disable SAS key authentication | `Microsoft.ServiceBus/namespaces/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.ServiceBus/namespaces?api-version=2026-01-01'` |
 
 ### Storage
 
@@ -1852,47 +2920,97 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 * Check ID `azure.storage.blob_soft_delete`
 * Severity medium
-* CIS mapping Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Storage Services, Microsoft Azure Foundations 9.2.1
 * How to fix it. Data protection, enable soft delete for blobs.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
-| Blob service properties of a storage account | `Microsoft.Storage/storageAccounts/blobServices/read` | `az rest --method get --url "https://management.azure.com<resource-id>/blobServices/default?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
+| Blob service properties of a storage account | `Microsoft.Storage/storageAccounts/blobServices/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/blobServices/default?api-version=2026-09-01'` |
+
+#### Blob versioning is enabled
+
+* Check ID `azure.storage.blob_versioning`
+* Severity low
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 9.2.3
+* How to fix it. Turn on blob versioning.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
+| Storage: Blob versioning is enabled | `Microsoft.Storage/storageAccounts/blobServices/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/blobServices/default?api-version=2026-09-01'` |
 
 #### Soft delete for containers is enabled (7 days or more)
 
 * Check ID `azure.storage.container_soft_delete`
 * Severity medium
-* CIS mapping Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Storage Services, Microsoft Azure Foundations 9.2.2
 * How to fix it. Data protection, enable soft delete for containers.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
-| Blob service properties of a storage account | `Microsoft.Storage/storageAccounts/blobServices/read` | `az rest --method get --url "https://management.azure.com<resource-id>/blobServices/default?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
+| Blob service properties of a storage account | `Microsoft.Storage/storageAccounts/blobServices/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/blobServices/default?api-version=2026-09-01'` |
 
 #### Cross tenant replication is disabled
 
 * Check ID `azure.storage.cross_tenant_replication`
 * Severity medium
-* CIS mapping Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Storage Services, Microsoft Azure Foundations 9.3.7
 * How to fix it. Object replication, Advanced settings, disable cross tenant replication.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
 
 #### Default network access rule is Deny
 
 * Check ID `azure.storage.default_deny`
 * Severity medium
-* CIS mapping Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Storage Services, Microsoft Azure Foundations 9.3.2.3
 * How to fix it. Networking, allow access from selected networks only, or disable public access.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
+
+#### Storage accounts default to Entra ID authorisation in the portal
+
+* Check ID `azure.storage.default_to_entra_auth`
+* Severity low
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 9.3.3.1
+* How to fix it. Turn on 'Default to Microsoft Entra authorization in the Azure portal'.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Storage: Storage accounts default to Entra ID authorisation in the portal | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
+
+#### Soft delete is enabled for Azure file shares
+
+* Check ID `azure.storage.file_share_soft_delete`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 9.1.1
+* How to fix it. Turn on soft delete for file shares.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
+| Storage: Soft delete is enabled for Azure file shares | `Microsoft.Storage/storageAccounts/fileServices/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/fileServices/default?api-version=2026-09-01'` |
+
+#### Critical storage accounts use geo redundant storage
+
+* Check ID `azure.storage.geo_redundant`
+* Severity low
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 9.3.11
+* How to fix it. Use GRS, RA-GRS, GZRS or RA-GZRS for critical accounts.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Storage: Critical storage accounts use geo redundant storage | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
 
 #### Infrastructure (double) encryption is enabled
 
@@ -1903,62 +3021,74 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
 
 #### Access key rotation reminders are set
 
 * Check ID `azure.storage.key_rotation_reminder`
 * Severity low
-* CIS mapping Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Storage Services, Microsoft Azure Foundations 9.3.1.1
 * How to fix it. Access keys, Set rotation reminder, 90 days.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
 
 #### Minimum TLS version is 1.2 or higher
 
 * Check ID `azure.storage.min_tls`
 * Severity medium
-* CIS mapping Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Storage Services, Microsoft Azure Foundations 9.3.6
 * How to fix it. Configuration, set Minimum TLS version to 1.2.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
 
 #### Anonymous blob access is disabled
 
 * Check ID `azure.storage.no_anonymous_blob`
 * Severity high
-* CIS mapping Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Storage Services, Microsoft Azure Foundations 9.3.8
 * How to fix it. Configuration, set Allow Blob anonymous access to Disabled.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
 
 #### Shared key authorisation is disabled
 
 * Check ID `azure.storage.no_shared_key`
 * Severity medium
-* CIS mapping Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Storage Services, Microsoft Azure Foundations 9.3.1.3
 * How to fix it. Configuration, set Allow storage account key access to Disabled once apps use Entra ID.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
 
 #### Storage accounts use private endpoints
 
 * Check ID `azure.storage.private_endpoints`
 * Severity low
-* CIS mapping Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Storage Services, Microsoft Azure Foundations 9.3.2.1
 * How to fix it. Networking, Private endpoint connections, add a private endpoint.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
+
+#### Storage account public network access is disabled
+
+* Check ID `azure.storage.public_network_disabled`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 9.3.2.2
+* How to fix it. Set public network access to Disabled and use private endpoints.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Storage: Storage account public network access is disabled | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
 
 #### A SAS expiration policy is set
 
@@ -1969,29 +3099,55 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
 
 #### Secure transfer required is enabled
 
 * Check ID `azure.storage.secure_transfer`
 * Severity high
-* CIS mapping Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Storage Services, Microsoft Azure Foundations 9.3.4
 * How to fix it. Configuration, set Secure transfer required to Enabled.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
+
+#### SMB channel encryption uses AES-256-GCM
+
+* Check ID `azure.storage.smb_channel_encryption`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 9.1.3
+* How to fix it. Set SMB channel encryption to AES-256-GCM only.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
+| Storage: SMB channel encryption uses AES-256-GCM | `Microsoft.Storage/storageAccounts/fileServices/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/fileServices/default?api-version=2026-09-01'` |
+
+#### SMB file shares allow only SMB 3.1.1 or later
+
+* Check ID `azure.storage.smb_version`
+* Severity medium
+* Defined in the check pack azure-foundations 5.0.0, not in the Python code
+* CIS mapping Microsoft Azure Foundations 9.1.2
+* How to fix it. Set the file service SMB versions to SMB3.1.1 only.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
+| Storage: SMB file shares allow only SMB 3.1.1 or later | `Microsoft.Storage/storageAccounts/fileServices/read` | `az rest --method get --url 'https://management.azure.com<resource-id>/fileServices/default?api-version=2026-09-01'` |
 
 #### Trusted Azure services can access the account when the firewall is on
 
 * Check ID `azure.storage.trusted_services`
 * Severity low
-* CIS mapping Microsoft Azure Storage Services
+* CIS mapping Microsoft Azure Storage Services, Microsoft Azure Foundations 9.3.5
 * How to fix it. Networking, Exceptions, allow trusted Microsoft services.
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01"` |
+| List storage accounts | `Microsoft.Storage/storageAccounts/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Storage/storageAccounts?api-version=2026-09-01'` |
 
 ### Virtual Machines
 
@@ -2004,7 +3160,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List virtual machines | `Microsoft.Compute/virtualMachines/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/virtualMachines?api-version=2026-04-01"` |
+| List virtual machines | `Microsoft.Compute/virtualMachines/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/virtualMachines?api-version=2026-04-01'` |
 
 #### Virtual machines use managed disks
 
@@ -2015,7 +3171,7 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List virtual machines | `Microsoft.Compute/virtualMachines/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/virtualMachines?api-version=2026-04-01"` |
+| List virtual machines | `Microsoft.Compute/virtualMachines/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/virtualMachines?api-version=2026-04-01'` |
 
 #### Virtual machines use Trusted Launch with Secure Boot and vTPM
 
@@ -2026,7 +3182,552 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 
 | What it reads | Azure permission | Equivalent Azure CLI command |
 |---|---|---|
-| List virtual machines | `Microsoft.Compute/virtualMachines/read` | `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/virtualMachines?api-version=2026-04-01"` |
+| List virtual machines | `Microsoft.Compute/virtualMachines/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/virtualMachines?api-version=2026-04-01'` |
+
+### Virtual machines
+
+#### Linux VMs disable password authentication
+
+* Check ID `azure.vm.linux_ssh_keys_only`
+* Severity medium
+* Defined in the check pack azure-extended 2.0.0, not in the Python code
+* CIS mapping CloudReview Azure extended checks
+* How to fix it. Use SSH keys or Entra ID login and disable password authentication.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Virtual machines: Linux VMs disable password authentication | `Microsoft.Compute/virtualMachines/read` | `az rest --method get --url 'https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Compute/virtualMachines?api-version=2026-04-01'` |
+
+## Microsoft Entra ID (opt-in with --entra) (44 checks)
+
+### Applications
+
+#### The admin consent request workflow is turned on
+
+* Check ID `entra.admin_consent_workflow`
+* Severity low
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Enterprise applications, Admin consent settings, let users request admin consent and name reviewers.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Admin consent request workflow settings | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/adminConsentRequestPolicy'` |
+
+#### No third party app has tenant wide consent for high risk delegated permissions
+
+* Check ID `entra.apps.admin_consent_grants`
+* Severity high
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Review the grant, and revoke it if the app is not needed. Tenant wide consent lets the app act as every user who signs in to it.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Enterprise applications (service principals) | `Graph Application.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/servicePrincipals?$select=id,appId,displayName,servicePrincipalType,appOwnerOrganizationId,accountEnabled,appRoles,passwordCredentials,keyCredentials'` |
+| Delegated permission grants (user and admin consent) | `Graph Directory.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/oauth2PermissionGrants'` |
+
+#### Applications with high risk Microsoft Graph application permissions are known and justified
+
+* Check ID `entra.apps.high_risk_app_permissions`
+* Severity critical
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Remove application permissions the app does not need. Whoever controls the app's credentials can use these permissions without any user signing in.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Enterprise applications (service principals) | `Graph Application.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/servicePrincipals?$select=id,appId,displayName,servicePrincipalType,appOwnerOrganizationId,accountEnabled,appRoles,passwordCredentials,keyCredentials'` |
+| Application permissions granted on an API such as Microsoft Graph | `Graph Application.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/servicePrincipals/<resource-id>/appRoleAssignedTo'` |
+
+#### App registration client secrets are valid for 12 months or less
+
+* Check ID `entra.apps.secret_lifetime`
+* Severity medium
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Replace long lived client secrets with certificates or federated credentials (workload identity federation), and set an app management policy that limits secret lifetime.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| App registrations and the dates of their credentials (never the secret values) | `Graph Application.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/applications?$select=id,appId,displayName,signInAudience,passwordCredentials,keyCredentials,createdDateTime'` |
+
+#### No password credentials are added directly to enterprise applications
+
+* Check ID `entra.apps.sp_credentials`
+* Severity high
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Remove passwords added to service principals, especially Microsoft first party apps. Attackers add them to keep access that does not show on the app registration.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Enterprise applications (service principals) | `Graph Application.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/servicePrincipals?$select=id,appId,displayName,servicePrincipalType,appOwnerOrganizationId,accountEnabled,appRoles,passwordCredentials,keyCredentials'` |
+
+#### Users cannot consent to applications, or only to verified publishers with low risk permissions
+
+* Check ID `entra.user_consent_restricted`
+* Severity high
+* CIS mapping Microsoft Azure Foundations 5.12, CloudReview Entra ID review
+* How to fix it. Enterprise applications, Consent and permissions, set user consent to 'Do not allow user consent' or to verified publishers for selected permissions, and turn on the admin consent workflow.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID tenant wide user and guest settings | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/authorizationPolicy'` |
+
+### Authentication
+
+#### Phishing resistant methods are enabled and weak methods are limited
+
+* Check ID `entra.auth_methods.phishing_resistant`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 5.28, CloudReview Entra ID review
+* How to fix it. Enable passkeys (FIDO2) or Windows Hello for Business and Microsoft Authenticator, and turn off SMS and voice where possible. Weak methods allow SIM swap and real time phishing.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Authentication methods policy | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/authenticationMethodsPolicy'` |
+
+#### Every administrator has registered MFA
+
+* Check ID `entra.mfa_registration.admins`
+* Severity critical
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Make every admin register MFA now. An admin without MFA can be taken over with only a password.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Which users have registered MFA methods | `Graph AuditLog.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/reports/authenticationMethods/userRegistrationDetails'` |
+
+### Conditional Access
+
+#### Legacy authentication is blocked
+
+* Check ID `entra.ca.block_legacy_auth`
+* Severity high
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Create a policy for All users and All resources with client apps Exchange ActiveSync and Other clients, set to Block access.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID security defaults state | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'` |
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+#### Device code flow is blocked except where needed
+
+* Check ID `entra.ca.device_code_flow`
+* Severity high
+* CIS mapping Microsoft Azure Foundations 5.2.3, CloudReview Entra ID review
+* How to fix it. Create a policy for All users and All resources with the authentication flows condition set to device code flow, set to Block access. Exclude only the accounts that need it.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID security defaults state | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'` |
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+#### Conditional Access exclusions are limited and reviewed
+
+* Check ID `entra.ca.exclusions`
+* Severity medium
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Keep exclusions to two monitored break glass accounts. Move other exclusions into narrowly scoped policies. Accounts excluded from MFA are prime targets for password spraying.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+#### A location based block policy is considered
+
+* Check ID `entra.ca.geo_block`
+* Severity low
+* CIS mapping Microsoft Azure Foundations 5.2.2, CloudReview Entra ID review
+* How to fix it. Consider blocking sign ins from countries the organisation does not operate in.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+#### MFA is required to access Microsoft admin portals
+
+* Check ID `entra.ca.mfa_admin_portals`
+* Severity high
+* CIS mapping Microsoft Azure Foundations 5.2.7, CloudReview Entra ID review
+* How to fix it. Create a policy for All users that targets Microsoft Admin Portals and requires MFA.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID security defaults state | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'` |
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+#### A Conditional Access policy requires MFA for administrator roles
+
+* Check ID `entra.ca.mfa_admins`
+* Severity critical
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Create a policy that includes the privileged directory roles (at least Global Administrator) for All resources and requires MFA or a phishing resistant authentication strength.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID security defaults state | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'` |
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+#### A Conditional Access policy requires MFA for all users and all apps
+
+* Check ID `entra.ca.mfa_all_users`
+* Severity high
+* CIS mapping Microsoft Azure Foundations 5.2.4, CloudReview Entra ID review
+* How to fix it. Create a policy for All users and All resources that grants access only with MFA or an authentication strength. Keep exclusions to two break glass accounts.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID security defaults state | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'` |
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+#### MFA is required for Azure management (portal, CLI, PowerShell)
+
+* Check ID `entra.ca.mfa_azure_management`
+* Severity high
+* CIS mapping Microsoft Azure Foundations 5.2.6, CloudReview Entra ID review
+* How to fix it. Create a policy for All users that targets the Windows Azure Service Management API app (797f4846-ba00-4fd7-ba43-dac1f8f63013) or All resources and requires MFA.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID security defaults state | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'` |
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+#### No important Conditional Access policy is left in report only mode
+
+* Check ID `entra.ca.report_only`
+* Severity medium
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Review report only and disabled policies. Turn on the ones that were meant to protect the tenant.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+#### Risky sign ins require MFA or are blocked
+
+* Check ID `entra.ca.signin_risk`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 5.2.5, CloudReview Entra ID review
+* How to fix it. Create a sign in risk policy (needs Entra ID P2) for All users that requires MFA at medium and high risk.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID security defaults state | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'` |
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+#### Trusted named locations are defined
+
+* Check ID `entra.ca.trusted_locations`
+* Severity low
+* CIS mapping Microsoft Azure Foundations 5.2.1, CloudReview Entra ID review
+* How to fix it. Define the organisation's egress IP ranges as a trusted named location.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Conditional Access named locations | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/namedLocations'` |
+
+#### High risk users must change their password or are blocked
+
+* Check ID `entra.ca.user_risk`
+* Severity medium
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Create a user risk policy (needs Entra ID P2) for All users that requires a secure password change at high risk.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID security defaults state | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'` |
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+### Devices
+
+#### MFA is required to register or join devices
+
+* Check ID `entra.device_join_mfa`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 5.22, CloudReview Entra ID review
+* How to fix it. Require MFA through a Conditional Access policy on the user action 'Register or join devices', or set 'Require Multifactor Authentication to register or join devices' to Yes.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Device join and registration policy | `Graph Policy.Read.DeviceConfiguration` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/deviceRegistrationPolicy'` |
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+### Entra ID
+
+#### Security defaults are enabled, or Conditional Access policies are in force
+
+* Check ID `entra.security_defaults_or_ca`
+* Severity high
+* CIS mapping Microsoft Azure Foundations 5.1.1, CloudReview Entra ID review
+* How to fix it. Enable security defaults, or build Conditional Access policies that require MFA for all users.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID security defaults state | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'` |
+| Conditional Access policies | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies'` |
+
+#### Users cannot create security groups
+
+* Check ID `entra.users_cannot_create_security_groups`
+* Severity low
+* CIS mapping Microsoft Azure Foundations 5.19, CloudReview Entra ID review
+* How to fix it. Groups, General, set 'Users can create security groups' to No.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID tenant wide user and guest settings | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/authorizationPolicy'` |
+
+#### Non admin users cannot create tenants
+
+* Check ID `entra.users_cannot_create_tenants`
+* Severity low
+* CIS mapping Microsoft Azure Foundations 5.4, CloudReview Entra ID review
+* How to fix it. User settings, set 'Restrict non-admin users from creating tenants' to Yes.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID tenant wide user and guest settings | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/authorizationPolicy'` |
+
+#### Users cannot read BitLocker keys of devices they own
+
+* Check ID `entra.users_cannot_read_bitlocker_keys`
+* Severity low
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Devices, Device settings, set 'Restrict users from recovering the BitLocker key(s) for their owned devices' to Yes.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID tenant wide user and guest settings | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/authorizationPolicy'` |
+
+#### Users cannot register applications
+
+* Check ID `entra.users_cannot_register_apps`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 5.14, CloudReview Entra ID review
+* How to fix it. User settings, set 'Users can register applications' to No.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID tenant wide user and guest settings | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/authorizationPolicy'` |
+
+### External identities
+
+#### Default cross tenant inbound access is reviewed
+
+* Check ID `entra.cross_tenant.inbound_default`
+* Severity low
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Block B2B direct connect by default and allow only named partner tenants. Decide whether to trust MFA and device claims from other tenants.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Default cross tenant access settings | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/crossTenantAccessPolicy/default'` |
+
+#### Email verified users cannot join the tenant by self service sign up
+
+* Check ID `entra.email_verified_join_off`
+* Severity medium
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Turn off allowEmailVerifiedUsersToJoinOrganization with the Microsoft Graph authorization policy.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID tenant wide user and guest settings | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/authorizationPolicy'` |
+
+#### Guest user access is restricted to their own directory objects
+
+* Check ID `entra.guest_access_restricted`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 5.15, CloudReview Entra ID review
+* How to fix it. External Identities, External collaboration settings, set guest access to the most restricted option.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID tenant wide user and guest settings | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/authorizationPolicy'` |
+
+#### Only administrators can invite guest users
+
+* Check ID `entra.guest_invites_restricted`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 5.16, CloudReview Entra ID review
+* How to fix it. External collaboration settings, allow invites only from users in specific admin roles.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Entra ID tenant wide user and guest settings | `Graph Policy.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/policies/authorizationPolicy'` |
+
+#### Guest users are reviewed regularly
+
+* Check ID `entra.guests.review`
+* Severity low
+* CIS mapping Microsoft Azure Foundations 5.3.2, CloudReview Entra ID review
+* How to fix it. Set up access reviews for guests, and remove guests whose invitation was never accepted.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Guest user accounts | `Graph User.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/users?$filter=userType%20eq%20'Guest'&$select=id,displayName,userPrincipalName,accountEnabled,createdDateTime,externalUserState,externalUserStateChangeDateTime'` |
+
+### Federation
+
+#### Federated domains and their identity providers are known and secured
+
+* Check ID `entra.domains.federation`
+* Severity medium
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Confirm each federated domain is expected. Protect the federation server and its token signing certificate as tier zero, or move to cloud authentication.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Tenant domains and whether they are federated | `Graph Domain.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/domains'` |
+
+#### Directory synchronisation from on premises is recorded for attack path analysis
+
+* Check ID `entra.hybrid_identity`
+* Severity info
+* CIS mapping CloudReview Entra ID review
+* How to fix it. If sync is on, protect the Entra Connect or Cloud Sync servers as tier zero.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Tenant ID, name and whether directory sync is on | `Graph Organization.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/organization?$select=id,displayName,onPremisesSyncEnabled,verifiedDomains'` |
+
+### Groups
+
+#### Dynamic group membership rules cannot be satisfied by guests or user controlled attributes
+
+* Check ID `entra.dynamic_groups.rules`
+* Severity high
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Add (user.userType -eq "Member") to dynamic rules, and base membership on attributes only administrators or HR systems can set, such as employeeId or extension attributes synced from HR.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Dynamic membership groups and their rules | `Graph Group.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/groups?$filter=groupTypes/any(c:c%20eq%20'DynamicMembership')&$select=id,displayName,membershipRule,membershipRuleProcessingState,securityEnabled,mailEnabled,groupTypes'` |
+
+#### Users cannot create Microsoft 365 groups
+
+* Check ID `entra.m365_group_creation_restricted`
+* Severity low
+* CIS mapping Microsoft Azure Foundations 5.21, CloudReview Entra ID review
+* How to fix it. Groups, General, set 'Users can create Microsoft 365 groups' to No, or restrict creation to a group with the Group.Unified directory setting.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Tenant directory settings (group creation, password protection, lockout) | `Graph Directory.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/groupSettings'` |
+
+### Password protection
+
+#### A custom banned password list is enforced
+
+* Check ID `entra.banned_passwords`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 5.8, CloudReview Entra ID review
+* How to fix it. Authentication methods, Password protection, set 'Enforce custom list' to Yes and add organisation specific words such as company, product and place names.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Tenant directory settings (group creation, password protection, lockout) | `Graph Directory.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/groupSettings'` |
+
+#### Smart lockout duration is 60 seconds or more
+
+* Check ID `entra.lockout_duration`
+* Severity low
+* CIS mapping Microsoft Azure Foundations 5.7, CloudReview Entra ID review
+* How to fix it. Authentication methods, Password protection, set the lockout duration to 60 seconds or more.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Tenant directory settings (group creation, password protection, lockout) | `Graph Directory.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/groupSettings'` |
+
+#### Smart lockout threshold is 10 or fewer failed sign ins
+
+* Check ID `entra.lockout_threshold`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 5.6, CloudReview Entra ID review
+* How to fix it. Authentication methods, Password protection, set the lockout threshold to 10 or fewer.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Tenant directory settings (group creation, password protection, lockout) | `Graph Directory.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/groupSettings'` |
+
+### Privileged access
+
+#### Between two and four accounts hold Global Administrator
+
+* Check ID `entra.roles.global_admin_count`
+* Severity high
+* CIS mapping Microsoft Azure Foundations 5.26, CloudReview Entra ID review
+* How to fix it. Keep at least two (one a break glass account) and fewer than five Global Administrators. Use least privileged roles and PIM for everyone else.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Directory role definitions | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,isBuiltIn,isPrivileged,templateId'` |
+| Active directory role assignments | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?$select=id,principalId,roleDefinitionId,directoryScopeId'` |
+| One role holder (user, group or service principal) | `Graph Directory.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/directoryObjects/<resource-id>'` |
+
+#### No disabled accounts keep privileged directory roles
+
+* Check ID `entra.roles.no_disabled_admins`
+* Severity medium
+* CIS mapping Microsoft Azure Foundations 5.3.5, CloudReview Entra ID review
+* How to fix it. Remove role assignments from disabled accounts. Re-enabling such an account restores admin access.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Directory role definitions | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,isBuiltIn,isPrivileged,templateId'` |
+| Active directory role assignments | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?$select=id,principalId,roleDefinitionId,directoryScopeId'` |
+| One role holder (user, group or service principal) | `Graph Directory.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/directoryObjects/<resource-id>'` |
+
+#### No guest accounts hold privileged directory roles
+
+* Check ID `entra.roles.no_guest_admins`
+* Severity critical
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Remove privileged roles from guest accounts. Use a member account in this tenant instead.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Directory role definitions | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,isBuiltIn,isPrivileged,templateId'` |
+| Active directory role assignments | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?$select=id,principalId,roleDefinitionId,directoryScopeId'` |
+| One role holder (user, group or service principal) | `Graph Directory.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/directoryObjects/<resource-id>'` |
+
+#### Privileged roles are held by cloud only accounts, not accounts synced from on premises
+
+* Check ID `entra.roles.no_synced_admins`
+* Severity high
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Give administrators separate cloud only accounts so that a compromise of on premises Active Directory cannot be used to take over the tenant.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Directory role definitions | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,isBuiltIn,isPrivileged,templateId'` |
+| Active directory role assignments | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?$select=id,principalId,roleDefinitionId,directoryScopeId'` |
+| One role holder (user, group or service principal) | `Graph Directory.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/directoryObjects/<resource-id>'` |
+
+#### Privileged roles are mainly eligible through PIM rather than permanently active
+
+* Check ID `entra.roles.pim_in_use`
+* Severity medium
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Use Privileged Identity Management (Entra ID P2) so admins activate roles just in time.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Directory role definitions | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,isBuiltIn,isPrivileged,templateId'` |
+| Active directory role assignments | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?$select=id,principalId,roleDefinitionId,directoryScopeId'` |
+| One role holder (user, group or service principal) | `Graph Directory.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/directoryObjects/<resource-id>'` |
+| Eligible (PIM) directory role assignments | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleEligibilityScheduleInstances'` |
+
+#### Service principals holding privileged directory roles are known and justified
+
+* Check ID `entra.roles.service_principal_admins`
+* Severity high
+* CIS mapping CloudReview Entra ID review
+* How to fix it. Remove privileged directory roles from applications unless essential. Anyone who can add a credential to such an app (its owners, Application Administrators) inherits the role.
+
+| What it reads | Azure permission | Equivalent Azure CLI command |
+|---|---|---|
+| Directory role definitions | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleDefinitions?$select=id,displayName,isBuiltIn,isPrivileged,templateId'` |
+| Active directory role assignments | `Graph RoleManagement.Read.Directory` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?$select=id,principalId,roleDefinitionId,directoryScopeId'` |
+| One role holder (user, group or service principal) | `Graph Directory.Read.All` | `az rest --method get --url 'https://graph.microsoft.com/v1.0/directoryObjects/<resource-id>'` |
 
 ## Setup calls made once per run
 
@@ -2035,4 +3736,5 @@ are mapped by section and title. Confirm numbers against the licensed CIS PDF be
 | AWS | `sts:GetCallerIdentity` | Confirms which account the credentials belong to | `aws sts get-caller-identity --region <region>` |
 | AWS | `ec2:DescribeRegions` | Lists enabled regions when no region list is given | `aws ec2 describe-regions --region <region>` |
 | AWS | `sts:AssumeRole` | Only when `assume_role_name` is set, to enter each account | `aws sts assume-role --role-arn <RoleArn> --role-session-name <RoleSessionName> --region <region>` |
-| Azure | List subscriptions | Finds the subscriptions in scope | `az rest --method get --url "https://management.azure.com/subscriptions?api-version=2022-12-01"` |
+| Azure | List subscriptions | Finds the subscriptions in scope | `az rest --method get --url 'https://management.azure.com/subscriptions?api-version=2022-12-01'` |
+| Entra | Read the organisation | Confirms the tenant and whether directory sync is on | `az rest --method get --url 'https://graph.microsoft.com/v1.0/organization?$select=id,displayName,onPremisesSyncEnabled,verifiedDomains'` |

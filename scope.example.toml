@@ -7,13 +7,28 @@
 clouds = ["aws", "azure"]
 # Where reports are written. A dated folder is created inside it for each run.
 output_dir = "output"
+# Build the attack path map from the findings at the end of each run. It works offline from
+# findings.json and makes no extra calls. You can also run it later with: python -m cloudreview attack-paths <folder>
+attack_paths = true
 
 [benchmarks]
-# Which CIS benchmarks to include. "all" means every benchmark for the chosen clouds.
-# Keys: aws-foundations, aws-compute, aws-database, aws-storage,
-#       azure-foundations, azure-compute, azure-database, azure-storage
+# Which benchmarks to include. "all" means every benchmark for the chosen clouds.
+# CIS keys: aws-foundations, aws-compute, aws-database, aws-storage,
+#           azure-foundations, azure-compute, azure-database, azure-storage
+# Extra checks beyond CIS: aws-extended, azure-extended, entra-review
 # Tip: run  python -m cloudreview benchmarks --choose  to pick from a menu.
 include = ["all"]
+
+[benchmarks.versions]
+# By default each benchmark uses the newest trusted check pack in the packs folder.
+# Pin a version here if a report must stay on an older benchmark, for example
+# aws-foundations = "5.0.0"
+# See what is installed with: python -m cloudreview benchmarks --packs
+
+[packs]
+# Where 'benchmarks --download' and '--check-updates' look for new check packs.
+# Leave empty to use the CloudReview repository. Downloaded packs are never used until you approve them.
+source = ""
 
 [aws]
 # Option A. One named profile per account (from ~/.aws/config). Leave empty for default credentials.
@@ -34,6 +49,10 @@ exclude_regions = []
 # IAM credential report. The tool asks IAM to build it if none exists. Set to false to only read an existing report.
 generate_credential_report = true
 
+# Opt-in. Look for secret patterns in Lambda environment variables and EC2 user data.
+# Only the variable name and the pattern type are reported. Values are never saved.
+scan_for_secrets = false
+
 [azure]
 # Sign in method: cli (use 'az login' first), device (code on screen), browser, environment, default
 auth = "cli"
@@ -47,5 +66,16 @@ exclude_subscriptions = []
 resource_groups = []
 locations = []
 
-# Tenant wide Entra ID checks need the Graph permission Policy.Read.All. Set to false to skip them.
-include_entra_checks = true
+# Opt-in. List Key Vault keys, secrets and certificates to check their expiry dates.
+# Only names and dates are read, never secret values. Needs the data actions in
+# policies/azure-cloudreview-readonly-role-with-keyvault-items.json
+keyvault_items = false
+
+[entra]
+# The Microsoft Entra ID review is off by default. Switch it on here or with --entra.
+# It covers Conditional Access, guest settings, dynamic group rules, privileged roles,
+# app consent and more. The Graph permissions it needs are in policies/entra-graph-permissions.txt
+enabled = false
+# Leave these empty to reuse the tenant and sign in method from the [azure] section.
+tenant_id = ""
+auth = ""

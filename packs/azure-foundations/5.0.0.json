@@ -1,0 +1,867 @@
+{
+  "pack_format": 1,
+  "benchmark": "azure-foundations",
+  "version": "5.0.0",
+  "title": "CIS Microsoft Azure Foundations Benchmark v5.0.0",
+  "source": "Recommendation numbers and titles checked against the public CIS v5.0.0 mapping in the Turbot Powerpipe Azure compliance mod (Apache 2.0). Sections 1, 4 and 10 of that mapping were not published. Confirm against the licensed CIS PDF before quoting.",
+  "notes": "Entra ID recommendations (section 5) only run with --entra. Key Vault item expiry (8.3.1 to 8.3.4, 8.3.11) only runs with keyvault_items = true. Automated recommendations not yet covered: 2.1.2, 2.1.7, 2.1.11, 5.1.2, 6.1.1.2, 6.1.1.6, 6.1.3.1, 7.8, 8.1.10, 8.1.15, 8.3.2, 8.3.4, 8.3.9, 9.3.1.2",
+  "references": {
+    "azure.databricks.custom_vnet": "2.1.1",
+    "azure.databricks.no_public_ip": "2.1.9",
+    "azure.databricks.public_network_disabled": "2.1.10",
+    "azure.defender.apis": "8.1.2.1",
+    "azure.defender.app_service": "8.1.6.1",
+    "azure.defender.azure_sql": "8.1.7.3",
+    "azure.defender.containers": "8.1.4.1",
+    "azure.defender.cosmos_db": "8.1.7.1",
+    "azure.defender.cspm": "8.1.1.1",
+    "azure.defender.endpoint_integration": "8.1.3.3",
+    "azure.defender.key_vault": "8.1.8.1",
+    "azure.defender.notify_high_alerts": "8.1.14",
+    "azure.defender.notify_owners": "8.1.12",
+    "azure.defender.oss_databases": "8.1.7.2",
+    "azure.defender.resource_manager": "8.1.9.1",
+    "azure.defender.security_contact_email": "8.1.13",
+    "azure.defender.servers": "8.1.3.1",
+    "azure.defender.sql_on_machines": "8.1.7.4",
+    "azure.defender.storage": "8.1.5.1",
+    "azure.iam.no_custom_owner_roles": "5.23",
+    "azure.iam.owner_count": "5.27",
+    "azure.iam.subscription_transfer_blocked": "5.25",
+    "azure.iam.user_access_admin_restricted": "5.3.3",
+    "azure.keyvault.certificate_validity": "8.3.11",
+    "azure.keyvault.key_expiry": "8.3.1",
+    "azure.keyvault.logging": "6.1.1.4",
+    "azure.keyvault.private_access": "8.3.7",
+    "azure.keyvault.private_endpoints": "8.3.8",
+    "azure.keyvault.purge_protection": "8.3.5",
+    "azure.keyvault.rbac": "8.3.6",
+    "azure.keyvault.secret_expiry": "8.3.3",
+    "azure.monitor.activity_log_export": "6.1.1.1",
+    "azure.monitor.alert_nsg_create_update": "6.1.2.3",
+    "azure.monitor.alert_nsg_delete": "6.1.2.4",
+    "azure.monitor.alert_policy_assignment_create": "6.1.2.1",
+    "azure.monitor.alert_policy_assignment_delete": "6.1.2.2",
+    "azure.monitor.alert_public_ip_create_update": "6.1.2.9",
+    "azure.monitor.alert_public_ip_delete": "6.1.2.10",
+    "azure.monitor.alert_security_solution_create_update": "6.1.2.5",
+    "azure.monitor.alert_security_solution_delete": "6.1.2.6",
+    "azure.monitor.alert_service_health": "6.1.2.11",
+    "azure.monitor.alert_sql_firewall_create_update": "6.1.2.7",
+    "azure.monitor.alert_sql_firewall_delete": "6.1.2.8",
+    "azure.network.appgw_http2": "7.13",
+    "azure.network.appgw_tls": "7.12",
+    "azure.network.appgw_waf": "7.10",
+    "azure.network.bastion_present": "8.4.1",
+    "azure.network.ddos_protection": "8.5",
+    "azure.network.flow_log_retention": "7.5",
+    "azure.network.http_restricted": "7.4",
+    "azure.network.network_watcher": "7.6",
+    "azure.network.rdp_restricted": "7.1",
+    "azure.network.ssh_restricted": "7.2",
+    "azure.network.subnets_have_nsg": "7.11",
+    "azure.network.udp_restricted": "7.3",
+    "azure.network.waf_bot_protection": "7.15",
+    "azure.network.waf_request_body_inspection": "7.14",
+    "azure.storage.blob_soft_delete": "9.2.1",
+    "azure.storage.blob_versioning": "9.2.3",
+    "azure.storage.container_soft_delete": "9.2.2",
+    "azure.storage.cross_tenant_replication": "9.3.7",
+    "azure.storage.default_deny": "9.3.2.3",
+    "azure.storage.default_to_entra_auth": "9.3.3.1",
+    "azure.storage.file_share_soft_delete": "9.1.1",
+    "azure.storage.geo_redundant": "9.3.11",
+    "azure.storage.key_rotation_reminder": "9.3.1.1",
+    "azure.storage.min_tls": "9.3.6",
+    "azure.storage.no_anonymous_blob": "9.3.8",
+    "azure.storage.no_shared_key": "9.3.1.3",
+    "azure.storage.private_endpoints": "9.3.2.1",
+    "azure.storage.public_network_disabled": "9.3.2.2",
+    "azure.storage.secure_transfer": "9.3.4",
+    "azure.storage.smb_channel_encryption": "9.1.3",
+    "azure.storage.smb_version": "9.1.2",
+    "azure.storage.trusted_services": "9.3.5",
+    "entra.auth_methods.phishing_resistant": "5.28",
+    "entra.banned_passwords": "5.8",
+    "entra.ca.device_code_flow": "5.2.3",
+    "entra.ca.geo_block": "5.2.2",
+    "entra.ca.mfa_admin_portals": "5.2.7",
+    "entra.ca.mfa_all_users": "5.2.4",
+    "entra.ca.mfa_azure_management": "5.2.6",
+    "entra.ca.signin_risk": "5.2.5",
+    "entra.ca.trusted_locations": "5.2.1",
+    "entra.device_join_mfa": "5.22",
+    "entra.guest_access_restricted": "5.15",
+    "entra.guest_invites_restricted": "5.16",
+    "entra.guests.review": "5.3.2",
+    "entra.lockout_duration": "5.7",
+    "entra.lockout_threshold": "5.6",
+    "entra.m365_group_creation_restricted": "5.21",
+    "entra.roles.global_admin_count": "5.26",
+    "entra.roles.no_disabled_admins": "5.3.5",
+    "entra.security_defaults_or_ca": "5.1.1",
+    "entra.user_consent_restricted": "5.12",
+    "entra.users_cannot_create_security_groups": "5.19",
+    "entra.users_cannot_create_tenants": "5.4",
+    "entra.users_cannot_register_apps": "5.14"
+  },
+  "manual": [
+    {
+      "ref": "2.1.3",
+      "title": "Ensure that traffic is encrypted between cluster worker nodes"
+    },
+    {
+      "ref": "2.1.4",
+      "title": "Ensure that users and groups are synced from Microsoft Entra ID to Azure Databricks"
+    },
+    {
+      "ref": "2.1.5",
+      "title": "Ensure that Unity Catalog is configured for Azure Databricks"
+    },
+    {
+      "ref": "2.1.6",
+      "title": "Ensure that usage is restricted and expiry is enforced for Databricks personal access tokens"
+    },
+    {
+      "ref": "2.1.8",
+      "title": "Ensure critical data in Azure Databricks is encrypted with customer-managed keys (CMK)"
+    },
+    {
+      "ref": "3.1.1",
+      "title": "Ensure only MFA enabled identities can access privileged Virtual Machine"
+    },
+    {
+      "ref": "5.1.3",
+      "title": "Ensure that 'Allow users to remember multifactor authentication on devices they trust' is disabled"
+    },
+    {
+      "ref": "5.2.8",
+      "title": "Ensure a Token Protection Conditional Access policy is considered"
+    },
+    {
+      "ref": "5.3.1",
+      "title": "Ensure that Azure admin accounts are not used for daily operations"
+    },
+    {
+      "ref": "5.3.4",
+      "title": "Ensure that all 'privileged' role assignments are periodically reviewed"
+    },
+    {
+      "ref": "5.3.6",
+      "title": "Ensure 'Tenant Creator' role assignments are periodically reviewed"
+    },
+    {
+      "ref": "5.3.7",
+      "title": "Ensure all non-privileged role assignments are periodically reviewed"
+    },
+    {
+      "ref": "5.5",
+      "title": "Ensure that 'Number of methods required to reset' is set to '2'"
+    },
+    {
+      "ref": "5.9",
+      "title": "Ensure that 'Number of days before users are asked to re-confirm their authentication information' is not "
+    },
+    {
+      "ref": "5.10",
+      "title": "Ensure that 'Notify users on password resets?' is set to 'Yes'"
+    },
+    {
+      "ref": "5.11",
+      "title": "Ensure that 'Notify all admins when other admins reset their password?' is set to 'Yes'"
+    },
+    {
+      "ref": "5.13",
+      "title": "Ensure that 'User consent for applications' is set to 'Allow user consent for apps from verified publishe"
+    },
+    {
+      "ref": "5.17",
+      "title": "Ensure that 'Restrict access to Microsoft Entra admin center' is set to 'Yes'"
+    },
+    {
+      "ref": "5.18",
+      "title": "Ensure that 'Restrict user ability to access groups features in My Groups' is set to 'Yes'"
+    },
+    {
+      "ref": "5.20",
+      "title": "Ensure that 'Owners can manage group membership requests in My Groups' is set to 'No'"
+    },
+    {
+      "ref": "5.24",
+      "title": "Ensure that a custom role is assigned permissions for administering resource locks"
+    },
+    {
+      "ref": "6.1.1.3",
+      "title": "Ensure the storage account containing the container with activity logs is encrypted with customer-mana"
+    },
+    {
+      "ref": "6.1.1.5",
+      "title": "Ensure that Network Security Group Flow logs are captured and sent to Log Analytics"
+    },
+    {
+      "ref": "6.1.1.7",
+      "title": "Ensure that virtual network flow logs are captured and sent to Log Analytics"
+    },
+    {
+      "ref": "6.1.1.8",
+      "title": "Ensure that a Microsoft Entra diagnostic setting exists to send Microsoft Graph activity logs to an ap"
+    },
+    {
+      "ref": "6.1.1.9",
+      "title": "Ensure that a Microsoft Entra diagnostic setting exists to send Microsoft Entra activity logs to an ap"
+    },
+    {
+      "ref": "6.1.1.10",
+      "title": "Ensure that Intune logs are captured and sent to Log Analytics"
+    },
+    {
+      "ref": "6.1.4",
+      "title": "Ensure that Azure Monitor Resource Logging is Enabled for All Services that Support it"
+    },
+    {
+      "ref": "6.1.5",
+      "title": "Ensure that SKU Basic/Consumption is not used on artifacts that need to be monitored (Particularly for P"
+    },
+    {
+      "ref": "6.2",
+      "title": "Ensure that Resource Locks are set for Mission-Critical Azure Resources"
+    },
+    {
+      "ref": "7.7",
+      "title": "Ensure that Public IP addresses are Evaluated on a Periodic Basis"
+    },
+    {
+      "ref": "7.9",
+      "title": "Ensure 'Authentication type' is set to 'Azure Active Directory' only for Azure VPN Gateway point-to-site c"
+    },
+    {
+      "ref": "7.16",
+      "title": "Ensure Azure Network Security Perimeter is used to secure Azure platform-as-a-service resources"
+    },
+    {
+      "ref": "8.1.3.2",
+      "title": "Ensure that 'Vulnerability assessment for machines' component status is set to 'On'"
+    },
+    {
+      "ref": "8.1.3.4",
+      "title": "Ensure that 'Agentless scanning for machines' component status is set to 'On'"
+    },
+    {
+      "ref": "8.1.3.5",
+      "title": "Ensure that 'File Integrity Monitoring' component status is set to 'On'"
+    },
+    {
+      "ref": "8.1.5.2",
+      "title": "Ensure Advanced Threat Protection Alerts for Storage Accounts Are Monitored"
+    },
+    {
+      "ref": "8.1.11",
+      "title": "Ensure that Microsoft Cloud Security Benchmark policies are not set to 'Disabled'"
+    },
+    {
+      "ref": "8.1.16",
+      "title": "Ensure that Microsoft Defender External Attack Surface Monitoring (EASM) is enabled"
+    },
+    {
+      "ref": "8.2.1",
+      "title": "Ensure That Microsoft Defender for IoT Hub Is Set To 'On'"
+    },
+    {
+      "ref": "8.3.10",
+      "title": "Ensure that Azure Key Vault Managed HSM is used when required"
+    },
+    {
+      "ref": "9.3.9",
+      "title": "Ensure Azure Resource Manager Delete locks are applied to Azure Storage Accounts"
+    },
+    {
+      "ref": "9.3.10",
+      "title": "Ensure Azure Resource Manager ReadOnly locks are considered for Azure Storage Accounts"
+    }
+  ],
+  "rules": [
+    {
+      "id": "azure.databricks.custom_vnet",
+      "cloud": "azure",
+      "service": "Databricks",
+      "title": "Azure Databricks is deployed in a customer managed virtual network",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Databricks/workspaces",
+        "api_version": "2026-01-01",
+        "rbac_action": "Microsoft.Databricks/workspaces/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.parameters.customVirtualNetworkId.value",
+        "op": "exists"
+      },
+      "remediation": "Deploy the workspace with VNet injection.",
+      "show": [
+        "properties.parameters.customVirtualNetworkId.value"
+      ]
+    },
+    {
+      "id": "azure.databricks.no_public_ip",
+      "cloud": "azure",
+      "service": "Databricks",
+      "title": "Azure Databricks 'No Public IP' is enabled",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Databricks/workspaces",
+        "api_version": "2026-01-01",
+        "rbac_action": "Microsoft.Databricks/workspaces/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.parameters.enableNoPublicIp.value",
+        "op": "truthy"
+      },
+      "remediation": "Turn on secure cluster connectivity (No Public IP).",
+      "show": [
+        "properties.parameters.enableNoPublicIp.value"
+      ]
+    },
+    {
+      "id": "azure.databricks.public_network_disabled",
+      "cloud": "azure",
+      "service": "Databricks",
+      "title": "Azure Databricks public network access is disabled",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Databricks/workspaces",
+        "api_version": "2026-01-01",
+        "rbac_action": "Microsoft.Databricks/workspaces/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.publicNetworkAccess",
+        "op": "equals",
+        "value": "Disabled"
+      },
+      "remediation": "Set public network access to Disabled and use private endpoints.",
+      "show": [
+        "properties.publicNetworkAccess"
+      ]
+    },
+    {
+      "id": "azure.network.appgw_waf",
+      "cloud": "azure",
+      "service": "Networking",
+      "title": "Application Gateways have the Web Application Firewall enabled",
+      "severity": "high",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Network/applicationGateways",
+        "api_version": "2026-05-01",
+        "rbac_action": "Microsoft.Network/applicationGateways/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "any": [
+          {
+            "path": "properties.webApplicationFirewallConfiguration.enabled",
+            "op": "truthy"
+          },
+          {
+            "path": "properties.firewallPolicy.id",
+            "op": "exists"
+          }
+        ]
+      },
+      "remediation": "Use the WAF_v2 tier and associate a WAF policy in prevention mode.",
+      "show": [
+        "properties.sku.tier"
+      ]
+    },
+    {
+      "id": "azure.network.appgw_tls",
+      "cloud": "azure",
+      "service": "Networking",
+      "title": "Application Gateway SSL policy requires TLS 1.2 or later",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Network/applicationGateways",
+        "api_version": "2026-05-01",
+        "rbac_action": "Microsoft.Network/applicationGateways/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "any": [
+          {
+            "path": "properties.sslPolicy.minProtocolVersion",
+            "op": "in",
+            "value": [
+              "TLSv1_2",
+              "TLSv1_3"
+            ]
+          },
+          {
+            "path": "properties.sslPolicy.policyName",
+            "op": "in",
+            "value": [
+              "AppGwSslPolicy20170401S",
+              "AppGwSslPolicy20220101",
+              "AppGwSslPolicy20220101S"
+            ]
+          }
+        ]
+      },
+      "remediation": "Use the predefined policy AppGwSslPolicy20220101 or a custom policy with minimum TLSv1_2.",
+      "show": [
+        "properties.sslPolicy.policyName",
+        "properties.sslPolicy.minProtocolVersion"
+      ]
+    },
+    {
+      "id": "azure.network.appgw_http2",
+      "cloud": "azure",
+      "service": "Networking",
+      "title": "Application Gateways have HTTP2 enabled",
+      "severity": "low",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Network/applicationGateways",
+        "api_version": "2026-05-01",
+        "rbac_action": "Microsoft.Network/applicationGateways/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.enableHttp2",
+        "op": "truthy"
+      },
+      "remediation": "Turn on HTTP2 in the gateway configuration.",
+      "show": [
+        "properties.enableHttp2"
+      ]
+    },
+    {
+      "id": "azure.network.waf_request_body_inspection",
+      "cloud": "azure",
+      "service": "Networking",
+      "title": "WAF policies inspect request bodies",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies",
+        "api_version": "2026-05-01",
+        "rbac_action": "Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.policySettings.requestBodyCheck",
+        "op": "truthy"
+      },
+      "remediation": "Turn on request body inspection in the WAF policy settings.",
+      "show": [
+        "properties.policySettings.mode"
+      ]
+    },
+    {
+      "id": "azure.network.waf_bot_protection",
+      "cloud": "azure",
+      "service": "Networking",
+      "title": "WAF policies include bot protection",
+      "severity": "low",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies",
+        "api_version": "2026-05-01",
+        "rbac_action": "Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.managedRules.managedRuleSets[].ruleSetType",
+        "op": "equals",
+        "value": "Microsoft_BotManagerRuleSet"
+      },
+      "remediation": "Add the Microsoft_BotManagerRuleSet managed rule set.",
+      "show": [
+        "properties.managedRules.managedRuleSets[].ruleSetType"
+      ]
+    },
+    {
+      "id": "azure.network.ddos_protection",
+      "cloud": "azure",
+      "service": "Networking",
+      "title": "Virtual networks have Azure DDoS Network Protection",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Network/virtualNetworks",
+        "api_version": "2026-05-01",
+        "rbac_action": "Microsoft.Network/virtualNetworks/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.enableDdosProtection",
+        "op": "truthy"
+      },
+      "remediation": "Associate a DDoS protection plan with virtual networks that have public endpoints.",
+      "show": [
+        "properties.enableDdosProtection"
+      ],
+      "manual": true
+    },
+    {
+      "id": "azure.defender.apis",
+      "cloud": "azure",
+      "service": "Defender for Cloud",
+      "title": "Defender for APIs is enabled",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Security/pricings/Api",
+        "api_version": "2023-01-01",
+        "rbac_action": "Microsoft.Security/pricings/read",
+        "single": true
+      },
+      "resource": "name",
+      "pass_when": {
+        "path": "properties.pricingTier",
+        "op": "equals",
+        "value": "Standard"
+      },
+      "remediation": "Turn on the Defender for APIs plan.",
+      "show": [
+        "properties.pricingTier"
+      ]
+    },
+    {
+      "id": "azure.keyvault.private_endpoints",
+      "cloud": "azure",
+      "service": "Key Vault",
+      "title": "Key vaults are reached through private endpoints",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.KeyVault/vaults",
+        "api_version": "2026-05-01",
+        "rbac_action": "Microsoft.KeyVault/vaults/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.privateEndpointConnections",
+        "op": "length_gte",
+        "value": 1
+      },
+      "remediation": "Add a private endpoint to the vault.",
+      "show": [
+        "properties.publicNetworkAccess"
+      ]
+    },
+    {
+      "id": "azure.storage.file_share_soft_delete",
+      "cloud": "azure",
+      "service": "Storage",
+      "title": "Soft delete is enabled for Azure file shares",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "parent": "storage_accounts",
+        "path": "{id}/fileServices/default",
+        "api_version": "2026-09-01",
+        "rbac_action": "Microsoft.Storage/storageAccounts/fileServices/read",
+        "parent_where": {
+          "path": "kind",
+          "op": "in",
+          "value": [
+            "StorageV2",
+            "FileStorage"
+          ]
+        }
+      },
+      "resource": "parent.id",
+      "pass_when": {
+        "path": "properties.shareDeleteRetentionPolicy.enabled",
+        "op": "truthy"
+      },
+      "remediation": "Turn on soft delete for file shares.",
+      "show": [
+        "properties.shareDeleteRetentionPolicy.days"
+      ]
+    },
+    {
+      "id": "azure.storage.smb_version",
+      "cloud": "azure",
+      "service": "Storage",
+      "title": "SMB file shares allow only SMB 3.1.1 or later",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "parent": "storage_accounts",
+        "path": "{id}/fileServices/default",
+        "api_version": "2026-09-01",
+        "rbac_action": "Microsoft.Storage/storageAccounts/fileServices/read",
+        "parent_where": {
+          "path": "kind",
+          "op": "in",
+          "value": [
+            "StorageV2",
+            "FileStorage"
+          ]
+        }
+      },
+      "resource": "parent.id",
+      "pass_when": {
+        "all": [
+          {
+            "path": "properties.protocolSettings.smb.versions",
+            "op": "contains",
+            "value": "SMB3.1.1"
+          },
+          {
+            "path": "properties.protocolSettings.smb.versions",
+            "op": "not_contains",
+            "value": "SMB3.0"
+          },
+          {
+            "path": "properties.protocolSettings.smb.versions",
+            "op": "not_contains",
+            "value": "SMB2.1"
+          }
+        ]
+      },
+      "remediation": "Set the file service SMB versions to SMB3.1.1 only.",
+      "show": [
+        "properties.protocolSettings.smb.versions"
+      ]
+    },
+    {
+      "id": "azure.storage.smb_channel_encryption",
+      "cloud": "azure",
+      "service": "Storage",
+      "title": "SMB channel encryption uses AES-256-GCM",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "parent": "storage_accounts",
+        "path": "{id}/fileServices/default",
+        "api_version": "2026-09-01",
+        "rbac_action": "Microsoft.Storage/storageAccounts/fileServices/read",
+        "parent_where": {
+          "path": "kind",
+          "op": "in",
+          "value": [
+            "StorageV2",
+            "FileStorage"
+          ]
+        }
+      },
+      "resource": "parent.id",
+      "pass_when": {
+        "all": [
+          {
+            "path": "properties.protocolSettings.smb.channelEncryption",
+            "op": "contains",
+            "value": "AES-256-GCM"
+          },
+          {
+            "path": "properties.protocolSettings.smb.channelEncryption",
+            "op": "not_contains",
+            "value": "AES-128"
+          }
+        ]
+      },
+      "remediation": "Set SMB channel encryption to AES-256-GCM only.",
+      "show": [
+        "properties.protocolSettings.smb.channelEncryption"
+      ]
+    },
+    {
+      "id": "azure.storage.blob_versioning",
+      "cloud": "azure",
+      "service": "Storage",
+      "title": "Blob versioning is enabled",
+      "severity": "low",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "parent": "storage_accounts",
+        "path": "{id}/blobServices/default",
+        "api_version": "2026-09-01",
+        "rbac_action": "Microsoft.Storage/storageAccounts/blobServices/read",
+        "parent_where": {
+          "path": "kind",
+          "op": "in",
+          "value": [
+            "StorageV2",
+            "BlobStorage",
+            "BlockBlobStorage"
+          ]
+        }
+      },
+      "resource": "parent.id",
+      "pass_when": {
+        "path": "properties.isVersioningEnabled",
+        "op": "truthy"
+      },
+      "remediation": "Turn on blob versioning.",
+      "show": [
+        "properties.isVersioningEnabled"
+      ]
+    },
+    {
+      "id": "azure.storage.public_network_disabled",
+      "cloud": "azure",
+      "service": "Storage",
+      "title": "Storage account public network access is disabled",
+      "severity": "medium",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Storage/storageAccounts",
+        "api_version": "2026-09-01",
+        "rbac_action": "Microsoft.Storage/storageAccounts/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.publicNetworkAccess",
+        "op": "equals",
+        "value": "Disabled"
+      },
+      "remediation": "Set public network access to Disabled and use private endpoints.",
+      "show": [
+        "properties.publicNetworkAccess"
+      ]
+    },
+    {
+      "id": "azure.storage.default_to_entra_auth",
+      "cloud": "azure",
+      "service": "Storage",
+      "title": "Storage accounts default to Entra ID authorisation in the portal",
+      "severity": "low",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Storage/storageAccounts",
+        "api_version": "2026-09-01",
+        "rbac_action": "Microsoft.Storage/storageAccounts/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "properties.defaultToOAuthAuthentication",
+        "op": "truthy"
+      },
+      "remediation": "Turn on 'Default to Microsoft Entra authorization in the Azure portal'.",
+      "show": [
+        "properties.defaultToOAuthAuthentication"
+      ]
+    },
+    {
+      "id": "azure.storage.geo_redundant",
+      "cloud": "azure",
+      "service": "Storage",
+      "title": "Critical storage accounts use geo redundant storage",
+      "severity": "low",
+      "benchmarks": [
+        [
+          "azure-foundations",
+          null
+        ]
+      ],
+      "source": {
+        "path": "/subscriptions/{sub}/providers/Microsoft.Storage/storageAccounts",
+        "api_version": "2026-09-01",
+        "rbac_action": "Microsoft.Storage/storageAccounts/read"
+      },
+      "resource": "id",
+      "pass_when": {
+        "path": "sku.name",
+        "op": "regex",
+        "value": "GRS|GZRS"
+      },
+      "remediation": "Use GRS, RA-GRS, GZRS or RA-GZRS for critical accounts.",
+      "show": [
+        "sku.name"
+      ],
+      "manual": true
+    }
+  ]
+}

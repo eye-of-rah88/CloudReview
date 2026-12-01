@@ -46,7 +46,8 @@ def benchmark_scores(rows, selected):
         rel = [r for r in rows if any(b == key for b, _ in r["check"].benchmarks)]
         p = sum(1 for r in rel if r["status"] == PASS)
         f = sum(1 for r in rel if r["status"] == FAIL)
-        out.append({"key": key, "title": cat[key]["title"], "version": cat[key]["version"],
+        ver = cat[key].get("pack_version") or cat[key]["version"]
+        out.append({"key": key, "title": cat[key]["title"], "version": ver,
                     "pass": p, "fail": f, "other": len(rel) - p - f,
                     "score": round(100 * p / (p + f)) if p + f else None})
     return out
@@ -57,8 +58,8 @@ def _refs(c):
     out = []
     for b, ref in c.benchmarks:
         name = cat[b]["title"].replace("CIS ", "").replace(" Benchmark", "")
-        num = cat[b].get("reference_numbering")
-        out.append(f"{name} {ref} (numbering v{num})" if ref and num else f"{name} {ref}" if ref else name)
+        num = cat[b].get("pack_version")
+        out.append(f"{name} v{num} {ref}" if ref and num else f"{name} {ref}" if ref else name)
     return out
 
 
@@ -76,7 +77,12 @@ def write_all(out_dir: Path, meta: dict, findings, checks, selected, problems=No
         "findings": [f.as_dict() for f in findings],
     }
     data["problems"] = problems or []
+    data["manual_recommendations"] = manual_items(selected)
     (out_dir / "findings.json").write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
+    paths = None
+    if meta.get("attack_paths", True):
+        from .attackpaths import write as write_paths
+        paths = write_paths(out_dir, json.loads(json.dumps(data, default=str)))
     (out_dir / "errors.json").write_text(json.dumps(problems or [], indent=2, default=str), encoding="utf-8")
 
     with (out_dir / "findings.csv").open("w", newline="", encoding="utf-8") as fh:
@@ -87,8 +93,40 @@ def write_all(out_dir: Path, meta: dict, findings, checks, selected, problems=No
             w.writerow([f.check_id, c.title if c else "", c.severity if c else "", f.status, f.scope,
                         f.region, f.resource, f.detail, "; ".join(_refs(c)) if c else ""])
 
-    (out_dir / "report.html").write_text(render_html(meta, rows, scores, findings, problems or []), encoding="utf-8")
+    (out_dir / "report.html").write_text(render_html(meta, rows, scores, findings, problems or [], paths,
+                                                     data["manual_recommendations"]), encoding="utf-8")
     return out_dir
+
+
+def manual_items(selected):
+    cat = load_catalogue()
+    out = []
+    for key in sorted(selected):
+        for m in cat.get(key, {}).get("manual_items", []):
+            out.append({"benchmark": key, "version": cat[key].get("pack_version"), "ref": m["ref"], "title": m["title"]})
+    return out
+
+
+def _paths_html(paths):
+    if paths is None:
+        return ""
+    from .attackpaths import ATTACK_VERSION, CSS as AP_CSS, html_section
+    likely = sum(1 for p in paths if p["status"] == "likely")
+    return (f"<style>{AP_CSS}</style><h2>Attack paths</h2><p class='muted'>{likely} likely and {len(paths) - likely} to review. "
+            f"Each path chains failed checks into the steps an attacker would take, mapped to {ATTACK_VERSION}. "
+            f"Also in attack-paths.html and attack-paths.json.</p>"
+            f"<details {'open' if paths else ''}><summary>Show attack paths</summary>{html_section(paths)}</details>")
+
+
+def _manual_html(items):
+    if not items:
+        return ""
+    rows = "".join(f"<tr><td>{_e(m['benchmark'])} v{_e(m['version'])}</td><td>{_e(m['ref'])}</td><td>{_e(m['title'])}</td></tr>"
+                   for m in items)
+    return (f"<h2>Recommendations to confirm by hand</h2><p class='muted'>{len(items)} CIS recommendations in the selected "
+            f"benchmark versions cannot be read from the cloud APIs. Confirm them with the client.</p><details><summary>Show list"
+            f"</summary><div class='wrap'><table class='res'><tr><th>Benchmark</th><th>Ref</th><th>Recommendation</th></tr>{rows}"
+            f"</table></div></details>")
 
 
 def _e(s):
@@ -96,8 +134,8 @@ def _e(s):
 
 
 CSS = """
-:root{--bg:#f7f7f5;--card:#fff;--ink:#1d1d1f;--muted:#5f6368;--line:#e3e3e0;--fail:#c62828;--pass:#2e7d32;--warn:#b26a00;--err:#6a1b9a;--info:#455a64}
-@media (prefers-color-scheme:dark){:root{--bg:#141416;--card:#1e1e22;--ink:#ececec;--muted:#a0a0a8;--line:#33333a;--fail:#ef5350;--pass:#66bb6a;--warn:#ffb74d;--err:#ce93d8;--info:#90a4ae}}
+:root{--accent:#1849a9;--bg:#f7f7f5;--card:#fff;--ink:#1d1d1f;--muted:#5f6368;--line:#e3e3e0;--fail:#c62828;--pass:#2e7d32;--warn:#b26a00;--err:#6a1b9a;--info:#455a64}
+@media (prefers-color-scheme:dark){:root{--accent:#84adff;--bg:#141416;--card:#1e1e22;--ink:#ececec;--muted:#a0a0a8;--line:#33333a;--fail:#ef5350;--pass:#66bb6a;--warn:#ffb74d;--err:#ce93d8;--info:#90a4ae}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{max-width:1200px;margin:0 auto;padding:24px 16px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}
 .muted{color:var(--muted)}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
@@ -137,7 +175,7 @@ def _problems_html(problems):
             f"<th>Scope</th><th>Region</th><th>API call</th><th>Code</th><th>Message</th></tr>{rows}</table></div></details>")
 
 
-def render_html(meta, rows, scores, findings, problems=()):
+def render_html(meta, rows, scores, findings, problems=(), paths=None, manual=()):
     counts = defaultdict(int)
     for r in rows:
         counts[r["status"]] += 1
@@ -146,7 +184,7 @@ def render_html(meta, rows, scores, findings, problems=()):
         f"{' regions: ' + _e(', '.join(s.get('regions', []))) if s.get('regions') else ''}</li>"
         for s in meta.get("scopes", []))
     cards = "".join(
-        f"<div class='card'><div class='muted'>{_e(b['title'])} v{_e(b['version'])}</div>"
+        f"<div class='card'><div class='muted'>{_e(b['title'])}{' v' + _e(b['version']) if 'CIS' in b['title'] else ''}</div>"
         f"<div class='big'>{_e(b['score']) + '%' if b['score'] is not None else 'n/a'}</div>"
         f"<div class='muted'>{b['pass']} passed, {b['fail']} failed, {b['other']} other</div>"
         f"<div class='bar'><i style='width:{b['score'] or 0}%'></i></div></div>" for b in scores)
@@ -166,7 +204,8 @@ def render_html(meta, rows, scores, findings, problems=()):
             f"<td>{'<br>'.join(_e(x) for x in _refs(c))}</td><td>{r['failed']} / {r['total']}</td></tr>"
             f"<tr id='d{i}'><td></td><td colspan='4'><details><summary>Details, remediation and API calls</summary>"
             f"<p><b>Remediation.</b> {_e(c.remediation)}</p>"
-            f"<p><b>Read only API calls.</b> {', '.join('<code>' + _e(x) + '</code>' for x in c.calls)}</p>"
+            f"<p><b>Read only API calls.</b> {', '.join('<code>' + _e(x) + '</code>' for x in c.calls)}"
+            f"{' <span class=muted>Defined in ' + _e(c.origin) + '</span>' if c.origin != 'code' else ''}</p>"
             f"<div class='wrap'><table class='res'><tr><th>Status</th><th>Resource</th><th>Region</th><th>Scope</th><th>Detail</th></tr>{res or '<tr><td colspan=5 class=muted>No resources in scope</td></tr>'}</table></div>"
             f"</details></td></tr>")
     return f"""<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -176,7 +215,9 @@ def render_html(meta, rows, scores, findings, problems=()):
 <h2>Scope</h2><ul>{scope_lines or '<li>No scope completed</li>'}</ul>
 <h2>Benchmark results</h2><div class="cards">{cards}</div>
 <p class="muted">Score is checks passed divided by checks passed plus failed. Manual, error and no resource results are excluded from the score.</p>
+{_paths_html(paths)}
 {_problems_html(list(problems))}
+{_manual_html(list(manual))}
 <h2>Checks</h2><div class="filters">{filt}</div>
 <div class="wrap"><table><tr><th>Status</th><th>Severity</th><th>Check</th><th>CIS mapping</th><th>Failed / total</th></tr>{''.join(body)}</table></div>
 </main><script>{JS} f();</script></body></html>"""
