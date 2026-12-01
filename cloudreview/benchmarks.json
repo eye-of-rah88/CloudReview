@@ -1,0 +1,88 @@
+{
+  "_note": "Benchmark catalogue. 'version' is the latest version published on the CIS website when this catalogue was last reviewed. 'reference_numbering' says which version the recommendation numbers in the checks follow. Recommendation numbers that are null are mapped by section and title only and should be confirmed against the licensed CIS PDF. Run 'python -m cloudreview benchmarks --check-updates' to compare with the CIS website.",
+  "reviewed": "2026-12-01",
+  "benchmarks": {
+    "aws-foundations": {
+      "cloud": "aws",
+      "title": "CIS Amazon Web Services Foundations Benchmark",
+      "cis_listing_name": "Amazon Web Services Foundations",
+      "version": "7.1.0",
+      "reference_numbering": "5.0.0",
+      "cis_page": "https://www.cisecurity.org/benchmark/amazon_web_services"
+    },
+    "aws-compute": {
+      "cloud": "aws",
+      "title": "CIS AWS Compute Services Benchmark",
+      "cis_listing_name": "AWS Compute Services",
+      "version": "2.0.0",
+      "reference_numbering": null,
+      "cis_page": "https://www.cisecurity.org/benchmark/amazon_web_services"
+    },
+    "aws-database": {
+      "cloud": "aws",
+      "title": "CIS AWS Database Services Benchmark",
+      "cis_listing_name": "AWS Database Services",
+      "version": "2.0.0",
+      "reference_numbering": null,
+      "cis_page": "https://www.cisecurity.org/benchmark/amazon_web_services"
+    },
+    "aws-storage": {
+      "cloud": "aws",
+      "title": "CIS AWS Storage Services Benchmark",
+      "cis_listing_name": "AWS Storage Services",
+      "version": "1.0.1",
+      "reference_numbering": null,
+      "cis_page": "https://www.cisecurity.org/benchmark/amazon_web_services"
+    },
+    "aws-euc": {
+      "cloud": "aws",
+      "title": "CIS AWS End User Compute Services Benchmark",
+      "cis_listing_name": "AWS End User Compute Services",
+      "version": "1.2.0",
+      "reference_numbering": null,
+      "cis_page": "https://www.cisecurity.org/benchmark/amazon_web_services",
+      "not_covered": true
+    },
+    "azure-foundations": {
+      "cloud": "azure",
+      "title": "CIS Microsoft Azure Foundations Benchmark",
+      "cis_listing_name": "Microsoft Azure Foundations",
+      "version": "7.0.0",
+      "reference_numbering": null,
+      "cis_page": "https://www.cisecurity.org/benchmark/azure"
+    },
+    "azure-compute": {
+      "cloud": "azure",
+      "title": "CIS Microsoft Azure Compute Services Benchmark",
+      "cis_listing_name": "Microsoft Azure Compute Services",
+      "version": "2.0.1",
+      "reference_numbering": null,
+      "cis_page": "https://www.cisecurity.org/benchmark/azure"
+    },
+    "azure-database": {
+      "cloud": "azure",
+      "title": "CIS Microsoft Azure Database Services Benchmark",
+      "cis_listing_name": "Microsoft Azure Database Services",
+      "version": "2.0.1",
+      "reference_numbering": null,
+      "cis_page": "https://www.cisecurity.org/benchmark/azure"
+    },
+    "azure-storage": {
+      "cloud": "azure",
+      "title": "CIS Microsoft Azure Storage Services Benchmark",
+      "cis_listing_name": "Microsoft Azure Storage Services",
+      "version": "2.0.0",
+      "reference_numbering": null,
+      "cis_page": "https://www.cisecurity.org/benchmark/azure"
+    },
+    "azure-aiml": {
+      "cloud": "azure",
+      "title": "CIS Microsoft Azure AI and ML Services Benchmark",
+      "cis_listing_name": "Microsoft Azure AI & ML Services",
+      "version": "1.0.0",
+      "reference_numbering": null,
+      "cis_page": "https://www.cisecurity.org/benchmark/azure",
+      "not_covered": true
+    }
+  }
+}

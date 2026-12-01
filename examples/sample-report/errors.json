@@ -1,0 +1,16 @@
+[
+  {
+    "time": "2026-12-01T12:21:01Z",
+    "kind": "error",
+    "check_id": "aws.iam.access_analyzer",
+    "cloud": "aws",
+    "scope": "123456789012",
+    "region": "eu-west-2",
+    "call": "accessanalyzer:ListAnalyzers",
+    "code": "404",
+    "http_status": 404,
+    "request_id": "",
+    "message": "accessanalyzer:ListAnalyzers failed in eu-west-2. 404. Not yet implemented",
+    "hint": ""
+  }
+]

@@ -1,0 +1,51 @@
+# CloudReview scope file
+# Copy this file to scope.toml and change the values. Lines starting with # are notes.
+# You can also override any of these on the command line (see the README).
+
+[general]
+# Which clouds to assess. Use ["aws"], ["azure"] or both.
+clouds = ["aws", "azure"]
+# Where reports are written. A dated folder is created inside it for each run.
+output_dir = "output"
+
+[benchmarks]
+# Which CIS benchmarks to include. "all" means every benchmark for the chosen clouds.
+# Keys: aws-foundations, aws-compute, aws-database, aws-storage,
+#       azure-foundations, azure-compute, azure-database, azure-storage
+# Tip: run  python -m cloudreview benchmarks --choose  to pick from a menu.
+include = ["all"]
+
+[aws]
+# Option A. One named profile per account (from ~/.aws/config). Leave empty for default credentials.
+profiles = []
+
+# Option B. Assume a read only role in each listed account from the first profile above.
+assume_role_name = ""
+external_id = ""
+
+# Accounts to assess. With option A this acts as a safety filter: a profile that
+# resolves to any other account is skipped. Leave empty to accept any.
+account_ids = []
+
+# Region restrictor. Leave empty to assess every region enabled for the account.
+regions = ["eu-west-2", "eu-west-1"]
+exclude_regions = []
+
+# IAM credential report. The tool asks IAM to build it if none exists. Set to false to only read an existing report.
+generate_credential_report = true
+
+[azure]
+# Sign in method: cli (use 'az login' first), device (code on screen), browser, environment, default
+auth = "cli"
+tenant_id = ""
+
+# Subscriptions to assess, by ID or display name. Leave empty for every subscription you can see.
+subscriptions = []
+exclude_subscriptions = []
+
+# Optional narrowing inside each subscription. Leave empty for everything.
+resource_groups = []
+locations = []
+
+# Tenant wide Entra ID checks need the Graph permission Policy.Read.All. Set to false to skip them.
+include_entra_checks = true

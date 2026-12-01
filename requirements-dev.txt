@@ -1,0 +1,4 @@
+# Only needed to run the test suite. Not needed to run assessments.
+-r requirements.txt
+pytest
+moto[all]

@@ -1,0 +1,182 @@
+"""JSON, CSV and self contained HTML reports. No external scripts, fonts or images."""
+
+from __future__ import annotations
+
+import csv
+import html
+import json
+from collections import defaultdict
+from pathlib import Path
+
+from .benchmarks import load_catalogue
+from .engine import ERROR, FAIL, INFO, MANUAL, PASS
+
+ORDER = {FAIL: 0, ERROR: 1, MANUAL: 2, PASS: 3, INFO: 4}
+SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+
+
+def overall(statuses):
+    for s in (FAIL, ERROR, MANUAL, PASS):
+        if s in statuses:
+            return s
+    return INFO if statuses else "NO RESOURCES"
+
+
+def summarise(findings, checks):
+    by_check = defaultdict(list)
+    for f in findings:
+        by_check[f.check_id].append(f)
+    rows = []
+    for c in checks:
+        fs = by_check.get(c.id, [])
+        st = overall({f.status for f in fs})
+        if not fs:
+            st = "NO RESOURCES"
+        rows.append({"check": c, "status": st, "findings": fs,
+                     "failed": sum(1 for f in fs if f.status == FAIL),
+                     "total": len(fs)})
+    rows.sort(key=lambda r: (ORDER.get(r["status"], 5), SEV_ORDER[r["check"].severity], r["check"].id))
+    return rows
+
+
+def benchmark_scores(rows, selected):
+    cat = load_catalogue()
+    out = []
+    for key in sorted(selected):
+        rel = [r for r in rows if any(b == key for b, _ in r["check"].benchmarks)]
+        p = sum(1 for r in rel if r["status"] == PASS)
+        f = sum(1 for r in rel if r["status"] == FAIL)
+        out.append({"key": key, "title": cat[key]["title"], "version": cat[key]["version"],
+                    "pass": p, "fail": f, "other": len(rel) - p - f,
+                    "score": round(100 * p / (p + f)) if p + f else None})
+    return out
+
+
+def _refs(c):
+    cat = load_catalogue()
+    out = []
+    for b, ref in c.benchmarks:
+        name = cat[b]["title"].replace("CIS ", "").replace(" Benchmark", "")
+        num = cat[b].get("reference_numbering")
+        out.append(f"{name} {ref} (numbering v{num})" if ref and num else f"{name} {ref}" if ref else name)
+    return out
+
+
+def write_all(out_dir: Path, meta: dict, findings, checks, selected, problems=None):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rows = summarise(findings, checks)
+    scores = benchmark_scores(rows, selected)
+    data = {
+        "meta": meta,
+        "benchmarks": scores,
+        "checks": [{"id": r["check"].id, "cloud": r["check"].cloud, "service": r["check"].service,
+                    "title": r["check"].title, "severity": r["check"].severity, "status": r["status"],
+                    "cis": _refs(r["check"]), "api_calls": r["check"].calls,
+                    "remediation": r["check"].remediation} for r in rows],
+        "findings": [f.as_dict() for f in findings],
+    }
+    data["problems"] = problems or []
+    (out_dir / "findings.json").write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
+    (out_dir / "errors.json").write_text(json.dumps(problems or [], indent=2, default=str), encoding="utf-8")
+
+    with (out_dir / "findings.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["check_id", "title", "severity", "status", "scope", "region", "resource", "detail", "cis"])
+        for f in findings:
+            c = next(x for x in checks if x.id == f.check_id) if f.check_id in {x.id for x in checks} else None
+            w.writerow([f.check_id, c.title if c else "", c.severity if c else "", f.status, f.scope,
+                        f.region, f.resource, f.detail, "; ".join(_refs(c)) if c else ""])
+
+    (out_dir / "report.html").write_text(render_html(meta, rows, scores, findings, problems or []), encoding="utf-8")
+    return out_dir
+
+
+def _e(s):
+    return html.escape(str(s))
+
+
+CSS = """
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1d1d1f;--muted:#5f6368;--line:#e3e3e0;--fail:#c62828;--pass:#2e7d32;--warn:#b26a00;--err:#6a1b9a;--info:#455a64}
+@media (prefers-color-scheme:dark){:root{--bg:#141416;--card:#1e1e22;--ink:#ececec;--muted:#a0a0a8;--line:#33333a;--fail:#ef5350;--pass:#66bb6a;--warn:#ffb74d;--err:#ce93d8;--info:#90a4ae}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:24px 16px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}
+.muted{color:var(--muted)}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.big{font-size:28px;font-weight:600}.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px}.bar>i{display:block;height:100%;background:var(--pass)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.st{font-weight:600;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.FAIL{color:var(--fail)}.PASS{color:var(--pass)}.MANUAL{color:var(--warn)}.ERROR{color:var(--err)}.INFO,.NO{color:var(--info)}
+details summary{cursor:pointer}.res td{font-size:13px}.filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.filters label{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;cursor:pointer}
+code{font-size:12px;word-break:break-all}.wrap{overflow-x:auto}
+"""
+
+JS = """
+function f(){const on=[...document.querySelectorAll('.filters input:checked')].map(x=>x.value);
+document.querySelectorAll('tr.chk').forEach(r=>{const show=on.includes(r.dataset.status);r.style.display=show?'':'none';
+const d=document.getElementById(r.dataset.detail);if(d)d.style.display=show?'':'none';});}
+document.querySelectorAll('.filters input').forEach(i=>i.addEventListener('change',f));
+"""
+
+
+def _problems_html(problems):
+    if not problems:
+        return "<h2>Run problems</h2><p class='muted'>None. Every API call succeeded.</p>"
+    rows = "".join(
+        f"<tr><td><span class='st {'ERROR' if p['kind'] == 'error' else 'MANUAL'}'>{_e(p['kind'].upper())}</span></td>"
+        f"<td><code>{_e(p['check_id'])}</code></td><td>{_e(p['scope'])}</td><td>{_e(p['region'])}</td>"
+        f"<td><code>{_e(p['call'])}</code></td><td>{_e(p['code'])}{' (HTTP ' + _e(p['http_status']) + ')' if p.get('http_status') else ''}"
+        f"{'<div class=muted>Request ID ' + _e(p['request_id']) + '</div>' if p.get('request_id') else ''}</td>"
+        f"<td>{_e(p['message'])}{'<div><b>Hint.</b> ' + _e(p['hint']) + '</div>' if p['hint'] else ''}</td></tr>"
+        for p in problems)
+    n_err = sum(1 for p in problems if p["kind"] == "error")
+    return (f"<h2>Run problems</h2><p class='muted'>{n_err} error(s) and {len(problems) - n_err} warning(s). "
+            f"Errors mean a check could not complete. The full detail is in errors.json and run.log.</p>"
+            f"<details><summary>Show run problems</summary><div class='wrap'><table class='res'><tr><th>Type</th><th>Check</th>"
+            f"<th>Scope</th><th>Region</th><th>API call</th><th>Code</th><th>Message</th></tr>{rows}</table></div></details>")
+
+
+def render_html(meta, rows, scores, findings, problems=()):
+    counts = defaultdict(int)
+    for r in rows:
+        counts[r["status"]] += 1
+    scope_lines = "".join(
+        f"<li>{_e(s['cloud'].upper())} {_e(s['label'])} <span class='muted'>{_e(s['id'])}</span>"
+        f"{' regions: ' + _e(', '.join(s.get('regions', []))) if s.get('regions') else ''}</li>"
+        for s in meta.get("scopes", []))
+    cards = "".join(
+        f"<div class='card'><div class='muted'>{_e(b['title'])} v{_e(b['version'])}</div>"
+        f"<div class='big'>{_e(b['score']) + '%' if b['score'] is not None else 'n/a'}</div>"
+        f"<div class='muted'>{b['pass']} passed, {b['fail']} failed, {b['other']} other</div>"
+        f"<div class='bar'><i style='width:{b['score'] or 0}%'></i></div></div>" for b in scores)
+    statuses = ["FAIL", "ERROR", "MANUAL", "PASS", "INFO", "NO RESOURCES"]
+    filt = "".join(f"<label><input type='checkbox' value='{s}' {'checked' if s in ('FAIL', 'ERROR', 'MANUAL') else ''}> {s.title()} ({counts.get(s, 0)})</label>" for s in statuses)
+    body = []
+    for i, r in enumerate(rows):
+        c = r["check"]
+        st = r["status"]
+        res = "".join(
+            f"<tr><td><span class='st {f.status}'>{f.status}</span></td><td><code>{_e(f.resource)}</code></td>"
+            f"<td>{_e(f.region)}</td><td>{_e(f.scope)}</td><td>{_e(f.detail)}</td></tr>"
+            for f in sorted(r["findings"], key=lambda x: ORDER.get(x.status, 5)))
+        body.append(
+            f"<tr class='chk' data-status='{st}' data-detail='d{i}'><td><span class='st {st.split()[0]}'>{st}</span></td>"
+            f"<td>{_e(c.severity.title())}</td><td><b>{_e(c.title)}</b><div class='muted'><code>{_e(c.id)}</code></div></td>"
+            f"<td>{'<br>'.join(_e(x) for x in _refs(c))}</td><td>{r['failed']} / {r['total']}</td></tr>"
+            f"<tr id='d{i}'><td></td><td colspan='4'><details><summary>Details, remediation and API calls</summary>"
+            f"<p><b>Remediation.</b> {_e(c.remediation)}</p>"
+            f"<p><b>Read only API calls.</b> {', '.join('<code>' + _e(x) + '</code>' for x in c.calls)}</p>"
+            f"<div class='wrap'><table class='res'><tr><th>Status</th><th>Resource</th><th>Region</th><th>Scope</th><th>Detail</th></tr>{res or '<tr><td colspan=5 class=muted>No resources in scope</td></tr>'}</table></div>"
+            f"</details></td></tr>")
+    return f"""<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cloud Security Review</title><style>{CSS}</style></head><body><main>
+<h1>Cloud Security Review</h1>
+<div class="muted">Generated {_e(meta['finished'])} by CloudReview {_e(meta['tool_version'])}. Read only assessment.</div>
+<h2>Scope</h2><ul>{scope_lines or '<li>No scope completed</li>'}</ul>
+<h2>Benchmark results</h2><div class="cards">{cards}</div>
+<p class="muted">Score is checks passed divided by checks passed plus failed. Manual, error and no resource results are excluded from the score.</p>
+{_problems_html(list(problems))}
+<h2>Checks</h2><div class="filters">{filt}</div>
+<div class="wrap"><table><tr><th>Status</th><th>Severity</th><th>Check</th><th>CIS mapping</th><th>Failed / total</th></tr>{''.join(body)}</table></div>
+</main><script>{JS} f();</script></body></html>"""
