@@ -87,6 +87,8 @@ The full list, with what each check reads and how to fix a failure, is in [CHECK
 
 ## How to run it
 
+The steps below are the quick route. For a fuller walk through of access, sign in and scope for each cloud, see [HOW_TO.md](HOW_TO.md).
+
 **Step 1. Unpack the tool and install its two dependencies**
 
 Open a terminal in the CloudReview folder and run
