@@ -4,7 +4,7 @@ Thank you for wanting to help. Please read this page before you open a pull requ
 
 ## Contributor licence agreement
 
-CloudReview is owned by [COPYRIGHT HOLDER] (the owner) and published under the PolyForm Noncommercial License 1.0.0. The owner may also offer it under other licences, including paid commercial licences. To make that possible, every contribution has to come with the rights below.
+CloudReview is owned by eye-of-rah88 (the owner) and published under the PolyForm Noncommercial License 1.0.0. The owner may also offer it under other licences, including paid commercial licences. To make that possible, every contribution has to come with the rights below.
 
 When you send a contribution (code, documentation, check packs or anything else) by pull request, patch or any other means, you agree that
 

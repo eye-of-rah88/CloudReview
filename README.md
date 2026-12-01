@@ -123,7 +123,7 @@ When CIS publishes a new benchmark version, add a pack at `packs/<benchmark>/<ve
 
 ## Licence
 
-Copyright (c) 2026 [COPYRIGHT HOLDER]. All rights reserved except as granted below.
+Copyright (c) 2026 eye-of-rah88. All rights reserved except as granted below.
 
 CloudReview is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may download, change and share it for any noncommercial purpose. Clients of the copyright holder may also run it to assess their own environments during an engagement, as set out in [NOTICE](NOTICE). Any other commercial use, including selling it or offering it as a service, needs a separate written licence from the copyright holder.
 

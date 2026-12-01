@@ -1,4 +1,4 @@
-# Copyright (c) 2026 [COPYRIGHT HOLDER]. All rights reserved except as granted in LICENSE.md.
+# Copyright (c) 2026 eye-of-rah88. All rights reserved except as granted in LICENSE.md.
 # Licensed under the PolyForm Noncommercial License 1.0.0. See LICENSE.md and NOTICE.
 """CIS Microsoft Azure Foundations checks: Defender for Cloud, logging, networking,
 Key Vault and access control. Entra ID tenant checks are in cloudreview/entra."""
