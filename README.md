@@ -15,6 +15,10 @@ A read only security review tool for AWS, Azure and Microsoft Entra ID, mapped t
 
 ## Quick start
 
+**New to CloudReview? [docs/QUICKSTART.md](docs/QUICKSTART.md) gets an AWS, Azure or Entra ID review running in about five minutes.**
+
+The short version
+
 ```
 python -m venv .venv
 source .venv/bin/activate          (on Windows run .venv\Scripts\activate)
@@ -29,6 +33,7 @@ Then open `output/cloudreview-<date>-<time>/report.html`. For the full setup, in
 
 | Document | For |
 |---|---|
+| [docs/QUICKSTART.md](docs/QUICKSTART.md) | Anyone who wants a first report fast. Sign in, scope and run in a few steps |
 | [docs/HOW_TO.md](docs/HOW_TO.md) | Step by step setup for AWS, Azure and Entra ID. Access, sign in, scope, running and troubleshooting |
 | [docs/CLIENT_GUIDE.md](docs/CLIENT_GUIDE.md) | The person running the tool. What it does, what it checks and how to run it |
 | [docs/CHECKS.md](docs/CHECKS.md) | Every check, the exact API calls it makes and the equivalent AWS CLI or Azure CLI command |
