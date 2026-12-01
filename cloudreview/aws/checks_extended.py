@@ -1,3 +1,5 @@
+# Copyright (c) 2026 eye-of-rah88. All rights reserved except as granted in LICENSE.md.
+# Licensed under the PolyForm Noncommercial License 1.0.0. See LICENSE.md and NOTICE.
 """CIS AWS Foundations 6.0.0 additions and CloudReview extended AWS checks.
 
 The extended checks cover what other cloud review tools look at beyond CIS, and

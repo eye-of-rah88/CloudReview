@@ -1,3 +1,5 @@
+# Copyright (c) 2026 eye-of-rah88. All rights reserved except as granted in LICENSE.md.
+# Licensed under the PolyForm Noncommercial License 1.0.0. See LICENSE.md and NOTICE.
 """Generates docs/CHECKS.md from the check registry.
 
 For every check it lists the exact read only calls the tool makes and the

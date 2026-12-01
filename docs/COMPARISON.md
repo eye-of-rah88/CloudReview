@@ -16,7 +16,7 @@ CloudReview 2.0.0 covers every automated CIS AWS Foundations 6.0.0 item and abou
 | Attack path mapping | 35 chains mapped to MITRE ATT&CK | None | None |
 | Read only enforcement | Every API call allowlisted per check and blocked in code otherwise | Relies on the credentials given | Relies on the credentials given and plugin behaviour |
 | Third party code the client must trust | boto3 and azure-identity only | About 55 Python packages | Powerpipe and Steampipe binaries, plugins and an embedded PostgreSQL |
-| Licence | Own code | GPL 2.0 | AGPL 3.0 for Powerpipe, Apache 2.0 for the mods |
+| Licence | PolyForm Noncommercial 1.0.0, commercial licence from the owner | GPL 2.0 | AGPL 3.0 for Powerpipe, Apache 2.0 for the mods |
 | Last updated | December 2026 | May 2024 | October to December 2026 |
 
 ## Feature by feature

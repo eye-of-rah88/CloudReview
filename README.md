@@ -120,3 +120,12 @@ The opt in Key Vault item checks need the data actions in `policies/azure-cloudr
 Checks live in `cloudreview/aws/checks_*.py`, `cloudreview/azure/checks_*.py` and `cloudreview/entra/checks_entra.py`. Each one is a short function with an `@check` decorator that declares its title, severity, benchmark mapping and the exact API calls it may use. After a change, run `python -m cloudreview docs` and `python -m pytest -q`.
 
 When CIS publishes a new benchmark version, add a pack at `packs/<benchmark>/<version>.json`. It maps existing checks to the new numbers, lists the manual recommendations and can add declarative rules for anything new. The format and the limits on rules are described at the top of `cloudreview/rules.py`. Maintainers then run `python -m cloudreview benchmarks --publish-packs` to refresh `packs/index.json` and the trusted hashes.
+
+## Licence
+
+Copyright (c) 2026 eye-of-rah88. All rights reserved except as granted below.
+
+CloudReview is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may download, change and share it for any noncommercial purpose. Clients of the copyright holder may also run it to assess their own environments during an engagement, as set out in [NOTICE](NOTICE). Any other commercial use, including selling it or offering it as a service, needs a separate written licence from the copyright holder.
+
+Contributions are welcome on the terms in [CONTRIBUTING.md](CONTRIBUTING.md).
+
