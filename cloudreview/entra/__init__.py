@@ -1,3 +1,5 @@
+# Copyright (c) 2026 [COPYRIGHT HOLDER]. All rights reserved except as granted in LICENSE.md.
+# Licensed under the PolyForm Noncommercial License 1.0.0. See LICENSE.md and NOTICE.
 """Entra ID tenant review. Off by default, turned on with --entra or [entra] enabled = true.
 
 It reads tenant settings from Microsoft Graph v1.0 with GET requests only, once per

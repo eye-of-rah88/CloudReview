@@ -1,3 +1,5 @@
+# Copyright (c) 2026 [COPYRIGHT HOLDER]. All rights reserved except as granted in LICENSE.md.
+# Licensed under the PolyForm Noncommercial License 1.0.0. See LICENSE.md and NOTICE.
 """AWS tests against moto, a local fake of the AWS APIs. Nothing reaches real AWS.
 
 Run with:  pip install -r requirements-dev.txt  then  python -m pytest -q

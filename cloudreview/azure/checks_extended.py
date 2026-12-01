@@ -1,3 +1,5 @@
+# Copyright (c) 2026 [COPYRIGHT HOLDER]. All rights reserved except as granted in LICENSE.md.
+# Licensed under the PolyForm Noncommercial License 1.0.0. See LICENSE.md and NOTICE.
 """CIS Azure Foundations 5.0.0 additions that need code, and CloudReview extended Azure checks.
 
 Simple property checks (for example Container Registry admin user, Redis TLS or

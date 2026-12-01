@@ -1,3 +1,5 @@
+# Copyright (c) 2026 [COPYRIGHT HOLDER]. All rights reserved except as granted in LICENSE.md.
+# Licensed under the PolyForm Noncommercial License 1.0.0. See LICENSE.md and NOTICE.
 from cloudreview.benchmarks import check_updates, parse_versions, resolve_selection
 
 PAGE = ("Recent versions available for CIS Benchmark Amazon Web Services Foundations (7.1.0) "

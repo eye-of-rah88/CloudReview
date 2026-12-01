@@ -1,3 +1,5 @@
+# Copyright (c) 2026 [COPYRIGHT HOLDER]. All rights reserved except as granted in LICENSE.md.
+# Licensed under the PolyForm Noncommercial License 1.0.0. See LICENSE.md and NOTICE.
 """Read only Azure REST client.
 
 The only HTTP method this module can send is GET, and only to the Azure
