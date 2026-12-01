@@ -32,6 +32,7 @@ Then open `output/cloudreview-<date>/report.html`. Python 3.11 or newer is neede
 | [docs/CLIENT_GUIDE.md](docs/CLIENT_GUIDE.md) | The person running the tool. What it does, what it checks and how to run it |
 | [docs/CHECKS.md](docs/CHECKS.md) | Every check, the exact API calls it makes and the equivalent AWS CLI or Azure CLI command |
 | [docs/REVIEWER_NOTES.md](docs/REVIEWER_NOTES.md) | Code reviewers. How read only is enforced, dependencies and network traffic |
+| [docs/COMPARISON.md](docs/COMPARISON.md) | Anyone choosing a tool. How CloudReview compares with ScoutSuite and Powerpipe, including the remaining gaps |
 | [policies/](policies/) | Least privilege AWS IAM policy, Azure custom role and Entra Graph permissions, generated from the code. Versions that include the opt in checks are alongside |
 
 ## Commands
