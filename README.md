@@ -39,6 +39,7 @@ Then open `output/cloudreview-<date>-<time>/report.html`. For the full setup, in
 | [docs/CHECKS.md](docs/CHECKS.md) | Every check, the exact API calls it makes and the equivalent AWS CLI or Azure CLI command |
 | [docs/REVIEWER_NOTES.md](docs/REVIEWER_NOTES.md) | Code reviewers. How read only is enforced, dependencies and network traffic |
 | [docs/COMPARISON.md](docs/COMPARISON.md) | Anyone choosing a tool. How CloudReview compares with ScoutSuite and Powerpipe, including the remaining gaps |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Anyone following development. Planned milestones and how CloudReview will match and pass other open source tools |
 | [policies/](policies/) | Least privilege AWS IAM policy, Azure custom role and Entra Graph permissions, generated from the code. Versions that include the opt in checks are alongside |
 
 ## Commands
