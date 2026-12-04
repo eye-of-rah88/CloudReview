@@ -19,15 +19,31 @@ A read only security review tool for AWS, Azure and Microsoft Entra ID, mapped t
 
 The short version
 
+Python 3.11 or newer is needed, and we recommend 3.14. Run these from inside the CloudReview folder.
+
+Windows Command Prompt
+
 ```
 python -m venv .venv
-source .venv/bin/activate          (on Windows run .venv\Scripts\activate)
-pip install -r requirements.txt
+.venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
 python -m cloudreview init
-python -m cloudreview run --config scope.toml
+python -m cloudreview run
 ```
 
-Then open `output/cloudreview-<date>-<time>/report.html`. For the full setup, including access and sign in for each cloud, follow [docs/HOW_TO.md](docs/HOW_TO.md). Python 3.11 or newer is needed.
+Linux and macOS
+
+```
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m cloudreview init
+python -m cloudreview run
+```
+
+Edit `scope.toml` before the last command. Then open `output/cloudreview-<date>-<time>/report.html`.
+
+CloudReview has no sign in of its own. It reuses an existing `az login` or AWS CLI sign in from any terminal on the same computer and user account, or signs you in to Azure itself with `--azure-auth browser` or `--azure-auth device`. For the full setup, including PowerShell, access, every sign in option and worked examples for every command, follow [docs/HOW_TO.md](docs/HOW_TO.md).
 
 ## Documents
 

@@ -78,12 +78,12 @@ The full list, with what each check reads and how to fix a failure, is in [CHECK
 
 ## What you need before you start
 
-1. A computer with Python 3.11 or newer. Windows, macOS and Linux all work.
+1. A computer with Python 3.11 or newer. We recommend Python 3.14. Windows, macOS and Linux all work. You do not need administrator rights to install Python or run the tool.
 2. Sign in details with read only access.
    * **AWS.** Either attach the AWS managed policy `SecurityAudit` to the role or user you will use, or create a tighter custom policy from [policies/aws-cloudreview-readonly-policy.json](../policies/aws-cloudreview-readonly-policy.json). Both are read only.
    * **Azure.** Give the account the built in **Reader** role on each subscription to be assessed. A tighter custom Azure role is provided in [policies/azure-cloudreview-readonly-role.json](../policies/azure-cloudreview-readonly-role.json).
    * **Entra ID, only if you will use `--entra`.** The account needs the Entra **Global Reader** directory role. If you run the tool as a service principal instead, grant the Microsoft Graph application permissions listed in [policies/entra-graph-permissions.txt](../policies/entra-graph-permissions.txt). All of them are read permissions.
-3. For signing in, the AWS CLI and the Azure CLI are the simplest route, although they are not strictly required.
+3. For signing in, the AWS CLI and the Azure CLI are the simplest route, although they are not strictly required. [HOW_TO.md](HOW_TO.md#part-2-how-sign-in-works) explains the other options.
 
 ## How to run it
 
@@ -91,21 +91,33 @@ The steps below are the quick route. For a fuller walk through of access, sign i
 
 **Step 1. Unpack the tool and install its two dependencies**
 
-Open a terminal in the CloudReview folder and run
+On Windows, open Command Prompt (press the Windows key, type `cmd`, press Enter). On macOS or Linux, open a terminal. Go to the folder holding the zip, then run these lines one at a time.
+
+Windows Command Prompt
 
 ```
+tar -xf cloudreview-2.0.0.zip
+cd cloudreview-2.0.0
 python -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
 ```
 
-Then activate it. On Windows run `.venv\Scripts\activate`. On macOS or Linux run `source .venv/bin/activate`. Then run
+macOS and Linux
 
 ```
-pip install -r requirements.txt
+tar -xf cloudreview-2.0.0.zip
+cd cloudreview-2.0.0
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-The only dependencies are the official AWS SDK (boto3) and the official Microsoft sign in library (azure-identity).
+The only dependencies are the official AWS SDK (boto3) and the official Microsoft sign in library (azure-identity). HOW_TO.md has PowerShell commands, how to check the zip has not been altered, and what to do if `python` is not found.
 
 **Step 2. Sign in**
+
+The tool has no sign in of its own and never asks for a password or key. It reuses a sign in that already exists on the computer. When you sign in with the AWS CLI or Azure CLI, the sign in is saved in your user profile, so you can do it in any terminal window on the same computer, as the same user, and the tool picks it up.
 
 For AWS, use whichever method you normally use. For example, with AWS IAM Identity Center run
 
@@ -120,10 +132,12 @@ For Azure and Entra ID run
 
 ```
 az login --tenant your-tenant-id
-az account show
+az account list --output table
 ```
 
-If you cannot open a browser on that machine, add `--use-device-code` to the login command.
+The second command lists the subscriptions you can see, with their names and IDs. If you cannot open a browser on that machine, add `--use-device-code` to the login command.
+
+If the Azure CLI is not installed, the tool can sign you in itself during the run. Add `--azure-auth browser` to open a browser window, or `--azure-auth device` to get a code you can enter on any device such as your phone. For unattended runs a service principal can be used. All of these are covered in [HOW_TO.md](HOW_TO.md#43-sign-in).
 
 **Step 3. Say what to assess**
 
@@ -159,9 +173,11 @@ python -m cloudreview run --config scope.toml
 You can also override the scope file on the command line, for example
 
 ```
-python -m cloudreview run --cloud aws --aws-profile prod --regions eu-west-2,eu-west-1
-python -m cloudreview run --cloud azure --subscriptions "Production,Shared Services" --entra
+python -m cloudreview run --cloud aws --aws-profile prod --regions "eu-west-2,eu-west-1"
+python -m cloudreview run --cloud azure --tenant your-tenant-id --subscriptions "Production,Shared Services" --entra
 ```
+
+Put any list of values in double quotes, separated by commas with no spaces. Subscriptions can be given by name or by ID. Note that once `scope.toml` exists in the folder it is used for every run, and anything given on the command line takes priority over it. Every option, with an example, is listed in [HOW_TO.md](HOW_TO.md#part-9-every-command-and-option-with-examples).
 
 A small estate takes a few minutes. Large estates with many regions or subscriptions take longer.
 
