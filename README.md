@@ -112,6 +112,16 @@ At the end of a run the console prints a grouped summary, so one missing permiss
 
 Credentials and tokens are never logged. As a safeguard all log output passes through a redaction filter that removes anything resembling a bearer token, AWS access key, secret or session token. Third party library logging is held at WARNING so request headers are never written.
 
+### Sharing a run folder safely
+
+To share a run folder for troubleshooting without exposing the environment, make a redacted copy first. Every subscription, account, resource, user, domain and public IP is replaced with a consistent placeholder, and a private mapping file is written next to the copy, never inside it.
+
+```
+python tools/redact_output.py output/cloudreview-20261203-140500 --client "Example Organisation Ltd"
+```
+
+See [Part 11 of HOW_TO.md](docs/HOW_TO.md#part-11-redact-a-run-folder-before-sharing-it) for the full steps.
+
 ## Granting access
 
 **AWS.** Attach the AWS managed `SecurityAudit` policy, or create the tighter custom policy
