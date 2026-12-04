@@ -171,6 +171,13 @@ The goal is to pass Prowler's AWS and Azure check count while keeping every chec
 
 Exit criteria. More than 850 AWS and Azure checks, each with declared calls, CLI equivalents and generated permissions.
 
+## Open items
+
+These are questions still being weighed. They are not commitments.
+
+- **A Go port.** A single static Go binary would remove the Python install step for clients and could make the code smaller to review. It would also mean rewriting the AWS and Azure collection and changing the dependency story, since the official Go SDKs would replace boto3 and azure-identity. The case for it will be assessed once milestone 1 is complete, against what live engagements show about installation friction.
+- **GCP support.** See milestone 6.
+
 ## Ongoing practices
 
 These run alongside every milestone so the lead does not slip once it is gained.
