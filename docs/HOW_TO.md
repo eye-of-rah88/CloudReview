@@ -918,41 +918,127 @@ If you are unsure what an error means, send the whole run folder to your assesso
 
 ## Part 11. Redact a run folder before sharing it
 
-A run folder names your subscriptions, accounts, resources, users and domains. If you want to share it with someone who should not see those details, for example to get help with an error, make a redacted copy first with `tools/redact_output.py`. It needs only Python, with no extra packages, and it never changes the original folder.
+### 11.1 What this is for
 
-It reads every file in the run folder (`findings.json`, `findings.csv`, `report.html`, the attack path files, `errors.json`, `run.log` and any saved console text) and replaces the following with placeholders
+Every time CloudReview runs it creates a results folder, for example `cloudreview-20261203-140500`. That folder holds the report, the findings and the log, and it names real subscriptions, accounts, resources, users and domains.
 
-* Azure tenant and subscription IDs and names, resource groups and resource names
-* AWS account IDs, ARNs, access key IDs, bucket names and resource IDs
-* User names, email addresses and UPNs, including guest accounts
-* Entra group, application and Conditional Access policy names
-* Host names, domains and public IP addresses
-* Your user name in file paths
-* Any organisation names or other words you give it
+If you want someone outside the organisation to look at those results, for example to help with an error, make a redacted copy first. The redaction tool reads the results folder and writes a second folder in which every real name and ID has been swapped for a placeholder such as `SUB-1`, `USER-3` or `RG-2`. The original folder is never changed.
 
-The same value always gets the same placeholder in every file, for example `SUB-1`, `TENANT-1`, `ACCOUNT-1`, `USER-3` or `RG-2`, so results can still be matched across files. Private IP ranges, regions, check IDs, benchmark references and Microsoft built in names are kept so the results still make sense.
+The tool is the file `redact_output.py` in the `tools` folder of CloudReview. It needs Python but nothing else, so you do not need the virtual environment or a sign in to any cloud.
 
-**Windows CMD**, from the CloudReview folder
+### 11.2 What you point it at
+
+You give the tool one thing, the path to the **results folder**. That is the folder whose name starts with `cloudreview-` and contains `report.html`, `findings.json` and `run.log`. Do not point it at the CloudReview program folder or at the `output` folder above it.
+
+If the results came to you as a zip file, right click it, choose **Extract All**, and use the extracted folder.
+
+### 11.3 Worked example on Windows
+
+In this example
+
+* CloudReview is installed in `C:\Tools\cloudreview`
+* The results folder is `cloudreview-20261203-140500` and sits in your Downloads folder
+* The organisation that was assessed is called Northwind Traders Ltd, and staff also call it NWT
+
+Open CMD and go to the folder that **holds** the results folder
 
 ```
-python tools\redact_output.py output\cloudreview-20261203-140500 --client "Example Organisation Ltd" --client "ExampleOrg"
+cd /d "%USERPROFILE%\Downloads"
 ```
 
-**macOS and Linux**
+Check you can see the results folder
 
 ```
-python3 tools/redact_output.py output/cloudreview-20261203-140500 --client "Example Organisation Ltd" --client "ExampleOrg"
+dir cloudreview-*
 ```
 
-Use your own run folder name. Add one `--client` for every name, brand or abbreviation of the organisation, and `--term "word"` for anything else that must not appear. For a long list, put one word or phrase per line in a text file and pass `--terms-file words.txt`.
+Run the tool. The first part is the path to the tool, the second is the results folder, and the rest is explained in 11.4
 
-This writes two things next to the run folder
+```
+python C:\Tools\cloudreview\tools\redact_output.py cloudreview-20261203-140500 --client "Northwind Traders" --client "Northwind" --client "NWT"
+```
 
-| What | What it is |
-|---|---|
-| `cloudreview-redacted` | The redacted copy. This is the folder to share |
-| `cloudreview-redaction-map-PRIVATE.csv` | Every placeholder with its real value. Keep it private and never share it |
+If `python` is not found, use `py` in its place.
 
-When it finishes, the tool searches the redacted copy for every real value it replaced. If it prints **Self check passed**, none were found. If it prints a warning, it lists the files to look at. Files that are not text, such as images or zip files, are not copied and are listed on screen. Extract any zip file before you start.
+On macOS or Linux the same steps are
 
-Automatic redaction cannot know every name that matters to you, so open `report.html` in the redacted folder and skim it before you share it. Then zip the `cloudreview-redacted` folder. In File Explorer, right click it and choose **Compress to ZIP file** (on Windows 10, **Send to** then **Compressed (zipped) folder**).
+```
+cd ~/Downloads
+python3 ~/cloudreview/tools/redact_output.py cloudreview-20261203-140500 --client "Northwind Traders" --client "Northwind" --client "NWT"
+```
+
+### 11.4 What --client and --term do
+
+The tool finds most sensitive values by itself, because it knows the shape of subscription IDs, account IDs, email addresses, resource paths, ARNs and so on. What it cannot know is the organisation's own name, because that can turn up anywhere as plain text, for example inside a storage account called `northwindprodlogs`, a resource group called `rg-northwind-web`, or a folder called `OneDrive - Northwind Traders`.
+
+`--client` tells the tool the organisation's name so it can remove it wherever it appears, in any mix of capitals and even when it is joined to other words. Each name is matched exactly as you write it, so `"Northwind Traders"` on its own does not catch `northwindprodlogs`. Add one `--client` for each form people use, such as the full name, the short name on its own and any abbreviation. With the three names in the example above, `northwindprodlogs` becomes `CLIENT-2prodlogs`, and each name keeps its own number.
+
+`--term` does the same for any other word or phrase you want gone, such as a project code name, a product name or a person's name. It only matches whole words.
+
+```
+--term "Project Falcon" --term "Jane Smith"
+```
+
+For a long list, put one word or phrase on each line of a text file and pass it with `--terms-file`
+
+```
+--terms-file words.txt
+```
+
+Both are optional. Without them the tool still removes IDs, names, users, domains and addresses, but the organisation's name may be left inside resource names.
+
+### 11.5 What you get
+
+When it finishes, CMD shows something like this
+
+```
+CloudReview redaction 1.0.0
+Read 7 file(s) from C:\Users\you\Downloads\cloudreview-20261203-140500
+Wrote redacted copy to   C:\Users\you\Downloads\cloudreview-redacted
+Wrote PRIVATE mapping to C:\Users\you\Downloads\cloudreview-redaction-map-PRIVATE.csv  (do not share this file)
+Replaced 2732 distinct values.
+
+Self check passed. No mapped value was found in the redacted copy.
+Please still open report.html in the redacted folder and skim it before you share it.
+```
+
+Your Downloads folder now holds three things
+
+| Name | What it is | Share it? |
+|---|---|---|
+| `cloudreview-20261203-140500` | The original results, unchanged | No |
+| `cloudreview-redacted` | The same files with every real value replaced | Yes, this is the one to send |
+| `cloudreview-redaction-map-PRIVATE.csv` | A list of every placeholder and the real value behind it | **Never**. Keep it so you can read the redacted results back |
+
+The map file opens in Excel and looks like this
+
+| placeholder | type | real value |
+|---|---|---|
+| ACCOUNT-1 | account | 123456789012 |
+| SUB-1 | sub | 3f2a9c1e-... |
+| RG-2 | rg | rg-northwind-web |
+| USER-1 | user | admin@northwind.example |
+| CLIENT-1 | client | Northwind Traders |
+
+Inside the redacted folder the results read the same as before, with placeholders in place of real values. For example, a line in `findings.csv` that said
+
+```
+Global Administrator, 2 active holder(s): admin@northwind.co.uk, jo@northwind.co.uk
+```
+
+now says
+
+```
+Global Administrator, 2 active holder(s): USER-1@DOMAIN-1.example, USER-2@DOMAIN-1.example
+```
+
+The same value always gets the same placeholder in every file, so results can still be matched up. Regions, private IP ranges, check IDs, benchmark references and Microsoft built in names are left as they are so the results still make sense.
+
+### 11.6 Before you share it
+
+1. If CMD says **Self check passed**, the tool found none of the real values it replaced in the redacted copy. If it prints a **WARNING** instead, it lists the files to look at.
+2. Files that are not text, such as images, are not copied. CMD lists them so you can deal with them yourself.
+3. Open `report.html` in the `cloudreview-redacted` folder and skim it for anything the tool could not know about, such as a person's name in a group or policy name.
+4. Right click the `cloudreview-redacted` folder and choose **Compress to ZIP file** (on Windows 10, **Send to** then **Compressed (zipped) folder**). Share that zip.
+
+To run it again, for example with an extra `--client`, delete the `cloudreview-redacted` folder first or add `--force` to the command.

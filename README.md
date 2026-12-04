@@ -118,8 +118,10 @@ Credentials and tokens are never logged. As a safeguard all log output passes th
 To share a run folder for troubleshooting without exposing the environment, make a redacted copy first. Every subscription, account, resource, user, domain and public IP is replaced with a consistent placeholder, and a private mapping file is written next to the copy, never inside it.
 
 ```
-python tools/redact_output.py output/cloudreview-20261203-140500 --client "Example Organisation Ltd"
+python tools/redact_output.py output/cloudreview-20261203-140500 --client "Example Organisation" --client "ExampleOrg"
 ```
+
+The first argument is the results folder from a run. Each `--client` is a name the organisation goes by, so it can be removed even where it is part of a resource name.
 
 See [Part 11 of HOW_TO.md](docs/HOW_TO.md#part-11-redact-a-run-folder-before-sharing-it) for the full steps.
 
