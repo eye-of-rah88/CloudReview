@@ -15,6 +15,7 @@ You only need the parts for the clouds you are assessing. Parts 1 and 2 apply to
 * [Part 8. Read the results](#part-8-read-the-results)
 * [Part 9. Every command and option with examples](#part-9-every-command-and-option-with-examples)
 * [Part 10. Troubleshooting](#part-10-troubleshooting)
+* [Part 11. Redact a run folder before sharing it](#part-11-redact-a-run-folder-before-sharing-it)
 
 For a shorter version, see [QUICKSTART.md](QUICKSTART.md). For a list of what each check reads, see [CHECKS.md](CHECKS.md).
 
@@ -914,3 +915,44 @@ At the end of every run the tool prints a short summary of problems, grouped so 
 | `ConnectionError` or `EndpointConnectionError` | The computer cannot reach AWS or Azure | Check the network. If you use a proxy, set `HTTPS_PROXY` in that window |
 
 If you are unsure what an error means, send the whole run folder to your assessor. `run.log` and `errors.json` usually show the cause straight away.
+
+## Part 11. Redact a run folder before sharing it
+
+A run folder names your subscriptions, accounts, resources, users and domains. If you want to share it with someone who should not see those details, for example to get help with an error, make a redacted copy first with `tools/redact_output.py`. It needs only Python, with no extra packages, and it never changes the original folder.
+
+It reads every file in the run folder (`findings.json`, `findings.csv`, `report.html`, the attack path files, `errors.json`, `run.log` and any saved console text) and replaces the following with placeholders
+
+* Azure tenant and subscription IDs and names, resource groups and resource names
+* AWS account IDs, ARNs, access key IDs, bucket names and resource IDs
+* User names, email addresses and UPNs, including guest accounts
+* Entra group, application and Conditional Access policy names
+* Host names, domains and public IP addresses
+* Your user name in file paths
+* Any organisation names or other words you give it
+
+The same value always gets the same placeholder in every file, for example `SUB-1`, `TENANT-1`, `ACCOUNT-1`, `USER-3` or `RG-2`, so results can still be matched across files. Private IP ranges, regions, check IDs, benchmark references and Microsoft built in names are kept so the results still make sense.
+
+**Windows CMD**, from the CloudReview folder
+
+```
+python tools\redact_output.py output\cloudreview-20261203-140500 --client "Example Organisation Ltd" --client "ExampleOrg"
+```
+
+**macOS and Linux**
+
+```
+python3 tools/redact_output.py output/cloudreview-20261203-140500 --client "Example Organisation Ltd" --client "ExampleOrg"
+```
+
+Use your own run folder name. Add one `--client` for every name, brand or abbreviation of the organisation, and `--term "word"` for anything else that must not appear. For a long list, put one word or phrase per line in a text file and pass `--terms-file words.txt`.
+
+This writes two things next to the run folder
+
+| What | What it is |
+|---|---|
+| `cloudreview-redacted` | The redacted copy. This is the folder to share |
+| `cloudreview-redaction-map-PRIVATE.csv` | Every placeholder with its real value. Keep it private and never share it |
+
+When it finishes, the tool searches the redacted copy for every real value it replaced. If it prints **Self check passed**, none were found. If it prints a warning, it lists the files to look at. Files that are not text, such as images or zip files, are not copied and are listed on screen. Extract any zip file before you start.
+
+Automatic redaction cannot know every name that matters to you, so open `report.html` in the redacted folder and skim it before you share it. Then zip the `cloudreview-redacted` folder. In File Explorer, right click it and choose **Compress to ZIP file** (on Windows 10, **Send to** then **Compressed (zipped) folder**).

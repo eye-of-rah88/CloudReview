@@ -4,3 +4,5 @@ output/
 scope.toml
 packs/pending/
 packs/APPROVED.json
+cloudreview-redacted/
+*redaction-map-PRIVATE*.csv
