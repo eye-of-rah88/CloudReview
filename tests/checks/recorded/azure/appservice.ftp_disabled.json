@@ -1,0 +1,15 @@
+{
+  "check": "azure.appservice.ftp_disabled",
+  "shared": {"web_apps": [
+    {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Web/sites/app1", "name": "app1", "location": "uksouth", "properties": {"httpsOnly": true}},
+    {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Web/sites/app2", "name": "app2", "location": "uksouth", "properties": {"httpsOnly": true}}]},
+  "cases": [
+    {"kind": "pass", "responses": {
+      "web_config@app1": {"properties": {"ftpsState": "Disabled"}},
+      "web_config@app2": {"properties": {"ftpsState": "FtpsOnly"}}}},
+    {"kind": "fail", "responses": {
+      "web_config@app1": {"properties": {"ftpsState": "Disabled"}},
+      "web_config@app2": {"properties": {"ftpsState": "AllAllowed"}}},
+     "expect": {"sites/app1": "PASS", "sites/app2": "FAIL"}}
+  ]
+}

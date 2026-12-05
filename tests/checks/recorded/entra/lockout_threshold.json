@@ -1,0 +1,10 @@
+{
+  "check": "entra.lockout_threshold",
+  "cases": [
+    {"kind": "pass", "responses": {"graph_group_settings": [
+      {"displayName": "Password Rule Settings", "values": [{"name": "LockoutThreshold", "value": "5"}]}]}},
+    {"kind": "pass", "name": "tenant default", "responses": {"graph_group_settings": []}},
+    {"kind": "fail", "responses": {"graph_group_settings": [
+      {"displayName": "Password Rule Settings", "values": [{"name": "LockoutThreshold", "value": "50"}]}]}}
+  ]
+}

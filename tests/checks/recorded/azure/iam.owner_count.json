@@ -1,0 +1,18 @@
+{
+  "check": "azure.iam.owner_count",
+  "shared": {"role_definitions": [
+    {"id": "/providers/Microsoft.Authorization/roleDefinitions/r-owner", "properties": {"roleName": "Owner", "type": "BuiltInRole"}}]},
+  "cases": [
+    {"kind": "pass", "responses": {"role_assignments": [
+      {"properties": {"roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/r-owner",
+                      "principalId": "u1", "principalType": "User", "scope": "/subscriptions/00000000-0000-0000-0000-000000000001"}},
+      {"properties": {"roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/r-owner",
+                      "principalId": "u2", "principalType": "User", "scope": "/subscriptions/00000000-0000-0000-0000-000000000001"}}]}},
+    {"kind": "fail", "name": "single owner", "responses": {"role_assignments": [
+      {"properties": {"roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/r-owner",
+                      "principalId": "u1", "principalType": "User", "scope": "/subscriptions/00000000-0000-0000-0000-000000000001"}},
+      {"properties": {"roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/r-owner",
+                      "principalId": "u2", "principalType": "User",
+                      "scope": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1"}}]}}
+  ]
+}

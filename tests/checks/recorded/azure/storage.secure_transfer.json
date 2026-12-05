@@ -1,0 +1,14 @@
+{
+  "check": "azure.storage.secure_transfer",
+  "cases": [
+    {"kind": "pass", "responses": {"storage_accounts": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/sa1", "name": "sa1", "kind": "StorageV2", "location": "uksouth",
+       "properties": {"supportsHttpsTrafficOnly": true}}]}},
+    {"kind": "fail", "responses": {"storage_accounts": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/sa1", "name": "sa1", "kind": "StorageV2", "location": "uksouth",
+       "properties": {"supportsHttpsTrafficOnly": true}},
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/sa2", "name": "sa2", "kind": "StorageV2", "location": "uksouth",
+       "properties": {"supportsHttpsTrafficOnly": false}}]},
+     "expect": {"storageAccounts/sa1": "PASS", "storageAccounts/sa2": "FAIL"}}
+  ]
+}

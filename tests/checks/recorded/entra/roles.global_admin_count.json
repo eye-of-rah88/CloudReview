@@ -1,0 +1,13 @@
+{
+  "check": "entra.roles.global_admin_count",
+  "shared": {
+    "graph_role_definitions": [{"id": "62e90394-69f5-4237-9190-012177145e10", "displayName": "Global Administrator", "isPrivileged": true, "templateId": "62e90394-69f5-4237-9190-012177145e10"}],
+    "graph_directory_object@u1": {"@odata.type": "#microsoft.graph.user", "id": "u1", "userPrincipalName": "admin@contoso.com"},
+    "graph_directory_object@u2": {"@odata.type": "#microsoft.graph.user", "id": "u2", "userPrincipalName": "breakglass@contoso.com"}},
+  "cases": [
+    {"kind": "pass", "responses": {"graph_role_assignments": [
+      {"principalId": "u1", "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10"}, {"principalId": "u2", "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10"}]}},
+    {"kind": "fail", "name": "only one", "responses": {"graph_role_assignments": [
+      {"principalId": "u1", "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10"}]}}
+  ]
+}

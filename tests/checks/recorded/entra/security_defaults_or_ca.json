@@ -1,0 +1,12 @@
+{
+  "check": "entra.security_defaults_or_ca",
+  "cases": [
+    {"kind": "pass", "name": "security defaults", "responses": {"graph_security_defaults": {"isEnabled": true}}},
+    {"kind": "pass", "name": "conditional access", "responses": {
+      "graph_security_defaults": {"isEnabled": false},
+      "graph_conditional_access": [{"displayName": "MFA all", "state": "enabled"}]}},
+    {"kind": "fail", "name": "report only policy does not count", "responses": {
+      "graph_security_defaults": {"isEnabled": false},
+      "graph_conditional_access": [{"displayName": "MFA all", "state": "enabledForReportingButNotEnforced"}]}}
+  ]
+}

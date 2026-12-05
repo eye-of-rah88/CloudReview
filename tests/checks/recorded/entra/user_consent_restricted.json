@@ -1,0 +1,14 @@
+{
+  "check": "entra.user_consent_restricted",
+  "cases": [
+    {"kind": "pass", "name": "no user consent", "responses": {"graph_authorization_policy": {
+      "defaultUserRolePermissions": {"permissionGrantPoliciesAssigned": []}}}},
+    {"kind": "pass", "name": "verified publishers low risk", "responses": {"graph_authorization_policy": {
+      "defaultUserRolePermissions": {"permissionGrantPoliciesAssigned": ["ManagePermissionGrantsForSelf.microsoft-user-default-low"]}}}},
+    {"kind": "fail", "responses": {"graph_authorization_policy": {
+      "defaultUserRolePermissions": {"permissionGrantPoliciesAssigned": ["ManagePermissionGrantsForSelf.microsoft-user-default-legacy"]}}}},
+    {"kind": "pass", "name": "custom policy needs review", "responses": {"graph_authorization_policy": {
+      "defaultUserRolePermissions": {"permissionGrantPoliciesAssigned": ["ManagePermissionGrantsForSelf.contoso-custom"]}}},
+     "expect": "MANUAL"}
+  ]
+}

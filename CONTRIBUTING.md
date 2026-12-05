@@ -28,5 +28,5 @@ Signed-off-by: Your Name <you@example.com>
 
 1. Open an issue first for anything larger than a small fix, so the change can be agreed before you spend time on it.
 2. Keep every change read only. A check must declare each API call it makes, and only Get, List or Describe calls are accepted for AWS, and only GET requests for Azure and Microsoft Graph.
-3. Run `python -m cloudreview docs` after changing checks, then `python -m pytest -q`. Both must succeed.
+3. Run `python -m cloudreview docs` after changing checks, then `python -m pytest -q`. Both must succeed. A new or changed check needs a pass case and a fail case in `tests/checks` (see `tests/checks/README.md`).
 4. Use UK English in documentation and messages.

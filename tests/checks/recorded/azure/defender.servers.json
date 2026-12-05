@@ -1,0 +1,8 @@
+{
+  "check": "azure.defender.servers",
+  "cases": [
+    {"kind": "pass", "responses": {"defender_pricings": [{"name": "VirtualMachines", "properties": {"pricingTier": "Standard"}}]}},
+    {"kind": "fail", "responses": {"defender_pricings": [{"name": "VirtualMachines", "properties": {"pricingTier": "Free"}}]}},
+    {"kind": "pass", "name": "plan not offered", "responses": {"defender_pricings": []}, "expect": "INFO"}
+  ]
+}

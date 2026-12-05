@@ -1,0 +1,9 @@
+{
+  "check": "entra.cross_tenant.inbound_default",
+  "cases": [
+    {"kind": "pass", "name": "blocked needs review", "responses": {"graph_cross_tenant_default": {
+      "b2bDirectConnectInbound": {"usersAndGroups": {"accessType": "blocked"}}}}, "expect": "MANUAL"},
+    {"kind": "fail", "responses": {"graph_cross_tenant_default": {
+      "b2bDirectConnectInbound": {"usersAndGroups": {"accessType": "allowed"}}}}}
+  ]
+}

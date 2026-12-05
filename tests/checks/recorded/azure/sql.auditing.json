@@ -1,0 +1,9 @@
+{
+  "check": "azure.sql.auditing",
+  "shared": {"sql_servers": [
+    {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Sql/servers/sql1", "name": "sql1", "location": "uksouth", "properties": {}}]},
+  "cases": [
+    {"kind": "pass", "responses": {"sql_auditing": [{"properties": {"state": "Enabled", "retentionDays": 0}}]}},
+    {"kind": "fail", "responses": {"sql_auditing": [{"properties": {"state": "Disabled", "retentionDays": 0}}]}}
+  ]
+}

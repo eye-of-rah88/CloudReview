@@ -1,0 +1,14 @@
+{
+  "check": "azure.storage.smb_version",
+  "shared": {"storage_accounts": [
+    {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/sa1", "name": "sa1", "kind": "StorageV2", "location": "uksouth", "properties": {}},
+    {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/blobonly", "name": "blobonly", "kind": "BlobStorage", "location": "uksouth", "properties": {}}]},
+  "cases": [
+    {"kind": "pass", "responses": {
+      "rule:azure.storage.smb_version": {"properties": {"protocolSettings": {"smb": {"versions": "SMB3.1.1"}}}}},
+     "expect": {"storageAccounts/sa1": "PASS"}},
+    {"kind": "fail", "responses": {
+      "rule:azure.storage.smb_version": {"properties": {"protocolSettings": {"smb": {"versions": "SMB2.1;SMB3.0;SMB3.1.1"}}}}},
+     "expect": {"storageAccounts/sa1": "FAIL"}}
+  ]
+}

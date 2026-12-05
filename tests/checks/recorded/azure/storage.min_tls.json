@@ -1,0 +1,13 @@
+{
+  "check": "azure.storage.min_tls",
+  "cases": [
+    {"kind": "pass", "responses": {"storage_accounts": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/sa1", "name": "sa1", "location": "uksouth",
+       "properties": {"minimumTlsVersion": "TLS1_2"}}]}},
+    {"kind": "fail", "responses": {"storage_accounts": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/sa1", "name": "sa1", "location": "uksouth",
+       "properties": {"minimumTlsVersion": "TLS1_0"}}]}},
+    {"kind": "fail", "name": "not set", "responses": {"storage_accounts": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/sa1", "name": "sa1", "location": "uksouth", "properties": {}}]}}
+  ]
+}
