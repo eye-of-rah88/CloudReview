@@ -1,0 +1,17 @@
+{
+  "check": "entra.ca.mfa_all_users",
+  "shared": {"graph_security_defaults": {"isEnabled": false}},
+  "cases": [
+    {"kind": "pass", "responses": {"graph_conditional_access": [
+      {"displayName": "MFA all", "state": "enabled", "grantControls": {"builtInControls": ["mfa"]},
+       "conditions": {"users": {"includeUsers": ["All"], "excludeUsers": ["u-breakglass"]},
+                      "applications": {"includeApplications": ["All"]}, "clientAppTypes": ["all"]}}]}},
+    {"kind": "fail", "name": "only some apps", "responses": {"graph_conditional_access": [
+      {"displayName": "MFA for portal", "state": "enabled", "grantControls": {"builtInControls": ["mfa"]},
+       "conditions": {"users": {"includeUsers": ["All"]},
+                      "applications": {"includeApplications": ["c44b4083-3bb0-49c1-b47d-974e53cbdf3c"]}, "clientAppTypes": ["all"]}}]}},
+    {"kind": "fail", "name": "disabled policy", "responses": {"graph_conditional_access": [
+      {"displayName": "MFA all", "state": "disabled", "grantControls": {"builtInControls": ["mfa"]},
+       "conditions": {"users": {"includeUsers": ["All"]}, "applications": {"includeApplications": ["All"]}, "clientAppTypes": ["all"]}}]}}
+  ]
+}

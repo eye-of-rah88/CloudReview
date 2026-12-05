@@ -1,0 +1,14 @@
+{
+  "check": "azure.redis.tls_only",
+  "cases": [
+    {"kind": "pass", "responses": {"rule:azure.redis.tls_only": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Cache/redis/cache1", "location": "uksouth",
+       "properties": {"enableNonSslPort": false, "minimumTlsVersion": "1.2"}}]}},
+    {"kind": "fail", "name": "non TLS port", "responses": {"rule:azure.redis.tls_only": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Cache/redis/cache1", "location": "uksouth",
+       "properties": {"enableNonSslPort": true, "minimumTlsVersion": "1.2"}}]}},
+    {"kind": "fail", "name": "old TLS", "responses": {"rule:azure.redis.tls_only": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Cache/redis/cache1", "location": "uksouth",
+       "properties": {"enableNonSslPort": false, "minimumTlsVersion": "1.0"}}]}}
+  ]
+}

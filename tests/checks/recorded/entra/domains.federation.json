@@ -1,0 +1,8 @@
+{
+  "check": "entra.domains.federation",
+  "cases": [
+    {"kind": "pass", "responses": {"graph_domains": [{"id": "contoso.com", "authenticationType": "Managed", "isVerified": true}]}},
+    {"kind": "fail", "name": "federated needs review", "responses": {"graph_domains": [
+      {"id": "contoso.com", "authenticationType": "Federated", "isVerified": true}]}, "expect": "MANUAL"}
+  ]
+}

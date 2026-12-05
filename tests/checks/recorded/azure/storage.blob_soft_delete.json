@@ -1,0 +1,16 @@
+{
+  "check": "azure.storage.blob_soft_delete",
+  "shared": {"storage_accounts": [
+    {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/sa1", "name": "sa1", "location": "uksouth", "properties": {}},
+    {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/sa2", "name": "sa2", "location": "uksouth", "properties": {}}]},
+  "cases": [
+    {"kind": "pass", "responses": {
+      "blob_service": {"properties": {"deleteRetentionPolicy": {"enabled": true, "days": 14}}}}},
+    {"kind": "fail", "name": "per account", "responses": {
+      "blob_service@sa1": {"properties": {"deleteRetentionPolicy": {"enabled": true, "days": 7}}},
+      "blob_service@sa2": {"properties": {"deleteRetentionPolicy": {"enabled": true, "days": 3}}}},
+     "expect": {"storageAccounts/sa1": "PASS", "storageAccounts/sa2": "FAIL"}},
+    {"kind": "fail", "name": "off", "responses": {
+      "blob_service": {"properties": {"deleteRetentionPolicy": {"enabled": false}}}}}
+  ]
+}

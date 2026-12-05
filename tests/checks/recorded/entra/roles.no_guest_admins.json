@@ -1,0 +1,17 @@
+{
+  "check": "entra.roles.no_guest_admins",
+  "shared": {
+    "graph_role_definitions": [{"id": "62e90394-69f5-4237-9190-012177145e10", "displayName": "Global Administrator", "isPrivileged": true, "templateId": "62e90394-69f5-4237-9190-012177145e10"}],
+    "graph_directory_object@u1": {"@odata.type": "#microsoft.graph.user", "id": "u1", "userPrincipalName": "admin@contoso.com"},
+    "graph_directory_object@guest1": {"@odata.type": "#microsoft.graph.user", "id": "guest1", "userType": "Guest",
+                                      "userPrincipalName": "bob_partner.com#EXT#@contoso.onmicrosoft.com"}},
+  "cases": [
+    {"kind": "pass", "responses": {"graph_role_assignments": [{"principalId": "u1", "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10"}]}},
+    {"kind": "fail", "responses": {"graph_role_assignments": [
+      {"principalId": "u1", "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10"}, {"principalId": "guest1", "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10"}]}},
+    {"kind": "error", "name": "principal unreadable", "responses": {
+      "graph_role_assignments": [{"principalId": "u1", "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10"}],
+      "graph_directory_object@u1": {"__status__": 403, "code": "Authorization_RequestDenied"}},
+     "expect": "PASS"}
+  ]
+}
