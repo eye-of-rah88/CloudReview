@@ -164,7 +164,17 @@ By default every benchmark for the chosen clouds is included. To pick from a men
 python -m cloudreview benchmarks --choose
 ```
 
-**Step 5. Run the assessment**
+**Step 5. Check the permissions first (optional, recommended)**
+
+```
+python -m cloudreview preflight --config scope.toml
+```
+
+This signs in and makes one small read call for each permission the assessment needs, then lists any that are missing and which checks need them. It collects nothing and writes nothing. Fix anything it lists as missing, then go on to step 6. The same check also runs automatically at the start of every assessment.
+
+Some permissions can only be tested against a real resource, for example a bucket or a key vault. Where there is none to test against, the check says the permission could not be verified. That is not a problem. It is tested again during the run.
+
+**Step 6. Run the assessment**
 
 ```
 python -m cloudreview run --config scope.toml
@@ -229,6 +239,7 @@ Each run creates a new dated folder inside `output`. It contains
 * `attack-paths.html` and `attack-paths.json`, the attack path map on its own
 * `findings.json`, the complete results for analysis or import into other tools
 * `findings.csv`, the same results for a spreadsheet
+* `preflight.json`, the result of the permissions check made before collection started
 * `errors.json`, a list of anything that went wrong, such as a missing permission, with a suggested fix for each
 * `run.log`, a full record of the run, including every API call the tool made
 

@@ -105,7 +105,7 @@ The goal is a tool that runs cleanly on real client estates with no assessor in 
 - [ ] Collect run logs, errors.json and assessor notes from each live AWS and Azure engagement, with client identifiers removed
 - [ ] Fix every error, false positive and false negative found, and add each one as a regression test with recorded responses
 - [ ] Add retry with backoff for throttled calls and a per service timeout, reported in errors.json
-- [ ] Add a pre flight check that tests credentials and permissions before collection starts, and tells the client exactly what is missing
+- [x] Add a pre flight check that tests credentials and permissions before collection starts, and tells the client exactly what is missing
 - [ ] Add a progress indicator and an estimated finish time for large estates
 - [ ] Keep a LocalStack and moto suite as the baseline that every live fix is tested against
 

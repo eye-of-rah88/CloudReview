@@ -804,12 +804,29 @@ All commands start with `python -m cloudreview`, run from the CloudReview folder
 | `--no-attack-paths` | Skip the attack path map | `--no-attack-paths` |
 | `--exceptions` | An exceptions file of accepted risks to mark in the results (section 9.8) | `--exceptions exceptions.toml` |
 | `--debug` | Show every API call on screen. `run.log` always has them | `--debug` |
+| `--skip-preflight` | Do not run the pre-flight permissions check before collection | `--skip-preflight` |
+| `--strict-preflight` | Stop before collection, with exit code 2, if the pre-flight check finds a missing permission or a sign in problem | `--strict-preflight` |
 
 A full example that uses many of these together
 
 ```
 python -m cloudreview run --cloud "aws,azure" --aws-profile audit --regions "eu-west-2" --tenant 00000000-aaaa-bbbb-cccc-111111111111 --subscriptions "Production" --entra --output "C:\Reviews\ClientA"
 ```
+
+### 9.2a preflight
+
+Checks every permission the assessment needs and lists what is missing, without collecting anything. It takes the same scope options as `run` (everything from `--config` to `--scan-secrets` above). It exits with 0 when nothing is missing and 1 when a permission is missing or sign in failed.
+
+| Option | What it does | Example |
+|---|---|---|
+| `--json` | Also write the results to a JSON file | `--json preflight.json` |
+
+```
+python -m cloudreview preflight --config scope.toml
+python -m cloudreview -v preflight --cloud aws --aws-profile audit --regions "eu-west-2"
+```
+
+Each permission is reported as allowed, missing, or not verified. Not verified means there was nothing safe to test against, such as a Key Vault or, in an account with no buckets, an S3 bucket. It is tested again during the run.
 
 ### 9.3 init
 
