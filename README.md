@@ -62,7 +62,8 @@ CloudReview has no sign in of its own. It reuses an existing `az login` or AWS C
 
 | Command | What it does |
 |---|---|
-| `python -m cloudreview run` | Run an assessment |
+| `python -m cloudreview run` | Run an assessment. It starts with the pre-flight permissions check (`--skip-preflight` to leave it out, `--strict-preflight` to stop if anything is missing) |
+| `python -m cloudreview preflight` | Check every permission the assessment needs and list what is missing, without collecting anything. Takes the same scope options as `run` |
 | `python -m cloudreview init` | Create `scope.toml` from the example |
 | `python -m cloudreview benchmarks` | List benchmarks and how many checks each has |
 | `python -m cloudreview benchmarks --choose` | Pick benchmarks from a menu and save the choice |

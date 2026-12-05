@@ -2,7 +2,8 @@
 # Licensed under the PolyForm Noncommercial License 1.0.0. See LICENSE.md and NOTICE.
 """Command line interface.
 
-  python -m cloudreview run           Run an assessment
+  python -m cloudreview run           Run an assessment (starts with the pre-flight permissions check)
+  python -m cloudreview preflight     Check every permission the assessment needs, without collecting anything
   python -m cloudreview init          Create scope.toml from the example
   python -m cloudreview benchmarks    List benchmarks and check packs, check for updates, download,
                                       approve and choose benchmarks
@@ -139,7 +140,8 @@ def apply_overrides(cfg: dict, a) -> dict:
     return cfg
 
 
-def cmd_run(a):
+def _scope(a):
+    """Scope file plus command line overrides, and the benchmarks they select."""
     cfg = apply_overrides(load_config(Path(a.config) if a.config else (Path("scope.toml") if Path("scope.toml").exists() else None)), a)
     clouds = cfg["general"]["clouds"]
     entra_on = bool(cfg.get("entra", {}).get("enabled"))
@@ -147,6 +149,38 @@ def cmd_run(a):
     selected = resolve_selection(cfg["benchmarks"].get("include"), clouds + (["entra"] if entra_on else []))
     if entra_on:
         selected.add("entra-review")
+    return cfg, clouds, entra_on, selected
+
+
+def _azure_http(cfg, clouds, entra_on):
+    if "azure" not in clouds and not entra_on:
+        return None
+    from .azure import make_credential
+    from .azure.client import HttpGetClient
+    az = cfg.get("azure", {})
+    try:
+        return HttpGetClient(make_credential(az.get("auth", "cli"), az.get("tenant_id") or None),
+                             allow_keyvault=bool(az.get("keyvault_items")))
+    except Exception as exc:  # reported by each runner with a hint
+        log.debug("Could not build Azure credential", exc_info=exc)
+        return None
+
+
+def cmd_preflight(a):
+    from .preflight import blocking, report_lines, run_preflight, to_json
+    cfg, clouds, entra_on, selected = _scope(a)
+    log.info("CloudReview %s, pre-flight permissions check. Nothing is collected.", __version__)
+    probes = run_preflight(cfg, selected, _azure_http(cfg, clouds, entra_on))
+    for line in report_lines(probes, verbose=a.verbose):
+        log.info(line)
+    if a.json:
+        Path(a.json).write_text(to_json(probes) + "\n", encoding="utf-8")
+        log.info("Wrote %s", a.json)
+    return 1 if blocking(probes) else 0
+
+
+def cmd_run(a):
+    cfg, clouds, entra_on, selected = _scope(a)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     out_dir = Path(cfg["general"].get("output_dir", "output")) / f"cloudreview-{stamp}"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -165,6 +199,23 @@ def cmd_run(a):
     log.info("Clouds: %s%s. Benchmarks: %s", ", ".join(clouds), " and Entra ID" if entra_on else "", ", ".join(sorted(selected)))
     log.info("Check packs: %s", ", ".join(f"{k} {v}" for k, v in sorted(packs.items())) or "none")
     log.info("Full log: %s", out_dir / "run.log")
+    http = _azure_http(cfg, clouds, entra_on)
+    if not a.skip_preflight:
+        from .preflight import blocking, report_lines, run_preflight, to_json
+        probes = run_preflight(cfg, selected, http)
+        (out_dir / "preflight.json").write_text(to_json(probes) + "\n", encoding="utf-8")
+        log.info("")
+        for line in report_lines(probes, verbose=a.verbose):
+            log.info(line)
+        if blocking(probes) and a.strict_preflight:
+            log.error("\nStopped before collection because of --strict-preflight. Fix the permissions above and run again.")
+            log.removeHandler(fh)
+            fh.close()
+            return 2
+        if blocking(probes):
+            log.info("Continuing. Checks that need a missing permission will report ERROR. "
+                     "Use --strict-preflight to stop here instead.")
+        log.info("")
     started = time.time()
     findings, scopes, checks = [], [], []
     if "aws" in clouds:
@@ -173,16 +224,6 @@ def cmd_run(a):
         findings += f
         scopes += s
         checks += c
-    http = None
-    if "azure" in clouds or entra_on:
-        from .azure import make_credential
-        from .azure.client import HttpGetClient
-        az = cfg.get("azure", {})
-        try:
-            http = HttpGetClient(make_credential(az.get("auth", "cli"), az.get("tenant_id") or None),
-                                 allow_keyvault=bool(az.get("keyvault_items")))
-        except Exception as exc:  # reported by each runner with a hint
-            log.debug("Could not build Azure credential", exc_info=exc)
     if "azure" in clouds:
         from .azure import run_azure
         f, s, c = run_azure(cfg.get("azure", {}), selected, http)
@@ -386,6 +427,28 @@ def cmd_docs(a):
     print(f"Wrote {out} and the policy files in {ROOT / 'policies'}")
 
 
+def _scope_args(p):
+    """Options that set the scope, shared by run and preflight."""
+    p.add_argument("--config", help="scope file (default scope.toml if present)")
+    p.add_argument("--cloud", help="aws, azure or aws,azure")
+    p.add_argument("--benchmarks", help="comma separated benchmark keys, or all")
+    p.add_argument("--output", help="output folder")
+    p.add_argument("--aws-profile", help="comma separated AWS profiles, one per account")
+    p.add_argument("--aws-accounts", help="comma separated AWS account IDs to allow or to assume into")
+    p.add_argument("--aws-role", help="role name to assume in each account")
+    p.add_argument("--regions", help="comma separated AWS regions to assess (region restrictor)")
+    p.add_argument("--exclude-regions", help="comma separated AWS regions to skip")
+    p.add_argument("--subscriptions", help="comma separated Azure subscription IDs or names")
+    p.add_argument("--exclude-subscriptions", help="comma separated Azure subscriptions to skip")
+    p.add_argument("--resource-groups", help="comma separated Azure resource groups to limit to")
+    p.add_argument("--tenant", help="Azure tenant ID")
+    p.add_argument("--azure-auth", choices=["cli", "device", "browser", "environment", "default"])
+    p.add_argument("--entra", action="store_true", help="also run the Entra ID tenant review (off by default)")
+    p.add_argument("--no-entra", action="store_true", help="do not run the Entra ID review even if the scope file turns it on")
+    p.add_argument("--keyvault-items", action="store_true", help="read Key Vault key, secret and certificate metadata for expiry checks")
+    p.add_argument("--scan-secrets", action="store_true", help="scan EC2 user data and Lambda settings for secrets (values never stored)")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="python -m cloudreview", description="Read only AWS and Azure security review mapped to CIS benchmarks.")
     p.add_argument("-v", "--verbose", action="store_true", help="show debug output")
@@ -393,27 +456,18 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("run", help="run an assessment")
-    r.add_argument("--config", help="scope file (default scope.toml if present)")
-    r.add_argument("--cloud", help="aws, azure or aws,azure")
-    r.add_argument("--benchmarks", help="comma separated benchmark keys, or all")
-    r.add_argument("--output", help="output folder")
-    r.add_argument("--aws-profile", help="comma separated AWS profiles, one per account")
-    r.add_argument("--aws-accounts", help="comma separated AWS account IDs to allow or to assume into")
-    r.add_argument("--aws-role", help="role name to assume in each account")
-    r.add_argument("--regions", help="comma separated AWS regions to assess (region restrictor)")
-    r.add_argument("--exclude-regions", help="comma separated AWS regions to skip")
-    r.add_argument("--subscriptions", help="comma separated Azure subscription IDs or names")
-    r.add_argument("--exclude-subscriptions", help="comma separated Azure subscriptions to skip")
-    r.add_argument("--resource-groups", help="comma separated Azure resource groups to limit to")
-    r.add_argument("--tenant", help="Azure tenant ID")
-    r.add_argument("--azure-auth", choices=["cli", "device", "browser", "environment", "default"])
-    r.add_argument("--entra", action="store_true", help="also run the Entra ID tenant review (off by default)")
-    r.add_argument("--no-entra", action="store_true", help="do not run the Entra ID review even if the scope file turns it on")
-    r.add_argument("--keyvault-items", action="store_true", help="read Key Vault key, secret and certificate metadata for expiry checks")
-    r.add_argument("--scan-secrets", action="store_true", help="scan EC2 user data and Lambda settings for secrets (values never stored)")
+    _scope_args(r)
     r.add_argument("--no-attack-paths", action="store_true", help="skip attack path mapping")
     r.add_argument("--debug", action="store_true", help="show every API call on screen (run.log always has them)")
+    r.add_argument("--skip-preflight", action="store_true", help="do not run the pre-flight permissions check first")
+    r.add_argument("--strict-preflight", action="store_true",
+                   help="stop before collection if the pre-flight check finds a missing permission")
     r.set_defaults(func=cmd_run)
+
+    pf = sub.add_parser("preflight", help="check every permission the assessment needs, without collecting anything")
+    _scope_args(pf)
+    pf.add_argument("--json", metavar="FILE", help="also write the results to a JSON file")
+    pf.set_defaults(func=cmd_preflight)
 
     i = sub.add_parser("init", help="create a scope file from the example")
     i.add_argument("path", nargs="?", default="scope.toml")
