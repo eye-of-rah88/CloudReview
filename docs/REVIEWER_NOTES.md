@@ -26,6 +26,8 @@ The test suite additionally uses `pytest` and `moto` (a local fake of AWS). Thes
 | `cloudreview/rules.py` | The interpreter for declarative checks in packs, and the rules a pack must follow |
 | `cloudreview/packs.py` | Loading, hash checking, downloading and approving packs |
 | `cloudreview/attackpaths.py` | The attack path map, worked out offline from findings |
+| `cloudreview/exceptions.py` | Reads the exceptions file of accepted risks and marks matching FAIL results. Makes no cloud calls |
+| `cloudreview/compare.py` | The `diff` command, which compares two saved run folders offline |
 | `cloudreview/permissions.py` | Generates the IAM policy, Azure role and Graph permission list from the checks |
 
 ## How read only is enforced

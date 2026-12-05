@@ -10,6 +10,9 @@ output_dir = "output"
 # Build the attack path map from the findings at the end of each run. It works offline from
 # findings.json and makes no extra calls. You can also run it later with: python -m cloudreview attack-paths <folder>
 attack_paths = true
+# Accepted risks to mark in the results, each with a reason, owner and expiry date. Leave empty for none.
+# Start from exceptions.example.toml. Same as --exceptions on the command line.
+exceptions = ""
 
 [benchmarks]
 # Which benchmarks to include. "all" means every benchmark for the chosen clouds.
