@@ -1,0 +1,13 @@
+{
+  "check": "azure.vm.trusted_launch",
+  "cases": [
+    {"kind": "pass", "responses": {"virtual_machines": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Compute/virtualMachines/vm1", "location": "uksouth", "properties": {"securityProfile": {
+        "securityType": "TrustedLaunch", "uefiSettings": {"secureBootEnabled": true, "vTpmEnabled": true}}}}]}},
+    {"kind": "fail", "name": "secure boot off", "responses": {"virtual_machines": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Compute/virtualMachines/vm1", "location": "uksouth", "properties": {"securityProfile": {
+        "securityType": "TrustedLaunch", "uefiSettings": {"secureBootEnabled": false, "vTpmEnabled": true}}}}]}},
+    {"kind": "fail", "name": "standard", "responses": {"virtual_machines": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Compute/virtualMachines/vm1", "location": "uksouth", "properties": {}}]}}
+  ]
+}

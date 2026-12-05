@@ -1,0 +1,11 @@
+{
+  "check": "azure.keyvault.purge_protection",
+  "cases": [
+    {"kind": "pass", "responses": {"key_vaults": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.KeyVault/vaults/kv1", "name": "kv1", "location": "uksouth",
+       "properties": {"enableSoftDelete": true, "enablePurgeProtection": true}}]}},
+    {"kind": "fail", "responses": {"key_vaults": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.KeyVault/vaults/kv1", "name": "kv1", "location": "uksouth",
+       "properties": {"enableSoftDelete": true}}]}}
+  ]
+}

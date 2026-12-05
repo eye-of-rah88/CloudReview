@@ -9,6 +9,8 @@
                                       approve and choose benchmarks
   python -m cloudreview checks        List every check
   python -m cloudreview attack-paths  Rebuild attack paths from a saved run folder
+  python -m cloudreview diff OLD NEW  Compare two run folders: new, fixed, unchanged and excepted findings
+  python -m cloudreview exceptions FILE  Check an exceptions file and list each accepted risk
   python -m cloudreview permissions aws|azure|entra   Print the least privilege policy, role or Graph permissions
   python -m cloudreview docs          Regenerate docs/CHECKS.md and the policy files
 """
@@ -134,6 +136,8 @@ def apply_overrides(cfg: dict, a) -> dict:
         aws["scan_for_secrets"] = True
     if getattr(a, "no_attack_paths", False):
         g["attack_paths"] = False
+    if getattr(a, "exceptions", None):
+        g["exceptions"] = a.exceptions
     if az.get("include_entra_checks") is False and "enabled" not in en:
         en["enabled"] = False
     g.setdefault("clouds", ["aws", "azure"])
@@ -181,6 +185,7 @@ def cmd_preflight(a):
 
 def cmd_run(a):
     cfg, clouds, entra_on, selected = _scope(a)
+    rules, ex_path = _load_exceptions(cfg["general"].get("exceptions"))
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     out_dir = Path(cfg["general"].get("output_dir", "output")) / f"cloudreview-{stamp}"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -243,7 +248,20 @@ def cmd_run(a):
             "check_packs": {k: {"version": v["version"], "sha256": v["_sha256"], "trust": v["_trust"]}
                             for k, v in active_packs().items()},
             "attack_paths": cfg["general"].get("attack_paths", True), "config": _safe_config(cfg)}
-    write_all(out_dir, meta, findings, checks, selected, ERRORS.items)
+    ex_rows = None
+    if ex_path:
+        from . import exceptions as exc_mod
+        exc_mod.apply(findings, rules)
+        ex_rows = exc_mod.summary(rules)
+        meta["exceptions"] = exc_mod.file_info(ex_path)
+        shutil.copy(ex_path, out_dir / "exceptions.toml")  # the run folder records exactly what was accepted
+        log.info("Exceptions: %s failed result(s) excepted by %s rule(s) from %s.",
+                 sum(r["matched"] for r in ex_rows), len(rules), ex_path)
+        for r in ex_rows:
+            if r["state"] == "expired":
+                log.warning("Exception %s expired on %s and was not applied (%s result(s) would have matched).",
+                            r["id"], r["expires"], r["expired_matches"])
+    write_all(out_dir, meta, findings, checks, selected, ERRORS.items, ex_rows)
     fails = sum(1 for x in findings if x.status == "FAIL")
     _print_problem_summary(out_dir)
     log.info("\nDone in %ss. %s results, %s failed checks, %s errors, %s warnings.", int(time.time() - started),
@@ -257,6 +275,17 @@ def cmd_run(a):
     log.removeHandler(fh)
     fh.close()
     return 0
+
+
+def _load_exceptions(path):
+    """Read the exceptions file before collection, so a mistake in it stops the run straight away."""
+    if not path:
+        return [], None
+    from .exceptions import ExceptionsError, load
+    try:
+        return load(Path(path)), Path(path)
+    except ExceptionsError as exc:
+        raise SystemExit(str(exc)) from None
 
 
 def _lib_versions():
@@ -405,6 +434,48 @@ def cmd_attack_paths(a):
         print(f"  {p['id']:<7} {p['status']:<7} {p['impact']:<9} {p['title']}  [{p['scope']}]")
 
 
+def cmd_diff(a):
+    from .compare import CompareError, compare_folders
+    try:
+        rules = None
+        if a.exceptions:
+            from .exceptions import ExceptionsError, load
+            try:
+                rules = load(Path(a.exceptions))
+            except ExceptionsError as exc:
+                raise SystemExit(str(exc)) from None
+        result, out = compare_folders(Path(a.old), Path(a.new), rules, Path(a.output) if a.output else None)
+    except CompareError as exc:
+        raise SystemExit(str(exc)) from None
+    c = result["counts"]
+    print(f"Compared {a.old} (before) with {a.new} (after).")
+    print(f"  New        {c['new']}\n  Fixed      {c['fixed']}\n  Unchanged  {c['unchanged']}\n"
+          f"  Excepted   {c['excepted']}\n  Not retested {c['not_retested']}")
+    for w in result["warnings"]:
+        print(f"Note: {w}")
+    print(f"Wrote {out / 'comparison.html'}, comparison.csv and comparison.json.")
+    return 1 if a.fail_on_new and c["new"] else 0
+
+
+def cmd_exceptions(a):
+    from .exceptions import ExceptionsError, load, summary
+    try:
+        rules = load(Path(a.file))
+    except ExceptionsError as exc:
+        print(exc)
+        return 1
+    rows = summary(rules)
+    print(f"{a.file}: {len(rows)} exception(s), no mistakes found.\n")
+    print(f"{'ID':<10} {'STATE':<13} {'EXPIRES':<11} {'OWNER':<25} APPLIES TO")
+    for r in rows:
+        print(f"{r['id']:<10} {r['state']:<13} {r['expires']:<11} {r['owner'][:25]:<25} "
+              f"{r['check']} scope={r['scope']} region={r['region']} resource={r['resource']}")
+    expired = [r["id"] for r in rows if r["state"] == "expired"]
+    if expired:
+        print(f"\nExpired and no longer applied: {', '.join(expired)}. Renew the date or remove them.")
+    return 0
+
+
 def cmd_docs(a):
     activate()
     from .docgen import generate
@@ -458,6 +529,7 @@ def main(argv=None):
     r = sub.add_parser("run", help="run an assessment")
     _scope_args(r)
     r.add_argument("--no-attack-paths", action="store_true", help="skip attack path mapping")
+    r.add_argument("--exceptions", metavar="FILE", help="exceptions file of accepted risks (TOML) to mark in the results")
     r.add_argument("--debug", action="store_true", help="show every API call on screen (run.log always has them)")
     r.add_argument("--skip-preflight", action="store_true", help="do not run the pre-flight permissions check first")
     r.add_argument("--strict-preflight", action="store_true",
@@ -494,6 +566,18 @@ def main(argv=None):
     ap = sub.add_parser("attack-paths", help="rebuild attack paths from a saved run folder")
     ap.add_argument("folder", help="the run folder that holds findings.json")
     ap.set_defaults(func=cmd_attack_paths)
+
+    df = sub.add_parser("diff", help="compare two run folders: new, fixed, unchanged and excepted findings")
+    df.add_argument("old", help="the earlier run folder")
+    df.add_argument("new", help="the later run folder, usually the retest")
+    df.add_argument("--exceptions", metavar="FILE", help="apply this exceptions file to the later run instead of the one it was run with")
+    df.add_argument("--output", help="folder for comparison.html, .csv and .json (default: the later run folder)")
+    df.add_argument("--fail-on-new", action="store_true", help="exit with status 1 when there are new findings")
+    df.set_defaults(func=cmd_diff)
+
+    ex = sub.add_parser("exceptions", help="check an exceptions file and list each accepted risk")
+    ex.add_argument("file", help="the exceptions file, for example exceptions.toml")
+    ex.set_defaults(func=cmd_exceptions)
 
     pm = sub.add_parser("permissions", help="print the least privilege AWS policy, Azure custom role or Graph permissions")
     pm.add_argument("cloud", choices=["aws", "azure", "entra"])

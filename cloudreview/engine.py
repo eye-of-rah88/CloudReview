@@ -53,6 +53,7 @@ class Finding:
     region: str
     resource: str
     detail: str
+    exception: dict | None = None  # set by an exceptions file: id, reason, owner, expires
 
     def as_dict(self):
         return self.__dict__.copy()

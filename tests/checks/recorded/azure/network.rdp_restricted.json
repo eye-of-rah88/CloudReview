@@ -1,0 +1,15 @@
+{
+  "check": "azure.network.rdp_restricted",
+  "cases": [
+    {"kind": "pass", "responses": {"nsgs": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Network/networkSecurityGroups/nsg1", "name": "nsg1", "location": "uksouth", "properties": {"securityRules": [
+        {"name": "rdp-office", "properties": {"access": "Allow", "direction": "Inbound", "protocol": "Tcp",
+                                              "sourceAddressPrefix": "203.0.113.0/24", "destinationPortRange": "3389"}},
+        {"name": "rdp-deny", "properties": {"access": "Deny", "direction": "Inbound", "protocol": "*",
+                                            "sourceAddressPrefix": "*", "destinationPortRange": "3389"}}]}}]}},
+    {"kind": "fail", "name": "port range", "responses": {"nsgs": [
+      {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.Network/networkSecurityGroups/nsg1", "name": "nsg1", "location": "uksouth", "properties": {"securityRules": [
+        {"name": "wide", "properties": {"access": "Allow", "direction": "Inbound", "protocol": "*",
+                                        "sourceAddressPrefix": "Internet", "destinationPortRange": "3000-4000"}}]}}]}}
+  ]
+}

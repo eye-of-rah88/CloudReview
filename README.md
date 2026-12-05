@@ -73,6 +73,9 @@ CloudReview has no sign in of its own. It reuses an existing `az login` or AWS C
 | `python -m cloudreview benchmarks --install-pack <file>` | Add a pack file you were sent into `packs/pending` |
 | `python -m cloudreview benchmarks --approve <benchmark> <version>` | Show what a pending pack contains and approve it so it can run |
 | `python -m cloudreview attack-paths <run folder>` | Rebuild the attack path map from an earlier run |
+| `python -m cloudreview run --exceptions exceptions.toml` | Mark accepted risks in the results, each with a reason, owner and expiry date |
+| `python -m cloudreview exceptions <file>` | Check an exceptions file for mistakes and list each accepted risk and when it expires |
+| `python -m cloudreview diff <earlier run> <later run>` | Compare a retest with the first run: new, fixed, unchanged, excepted and not retested findings, in HTML, CSV and JSON |
 | `python -m cloudreview checks` | List every check |
 | `python -m cloudreview permissions aws` | Print the least privilege IAM policy |
 | `python -m cloudreview permissions azure` | Print the least privilege Azure custom role |
