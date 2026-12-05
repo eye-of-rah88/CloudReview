@@ -13,12 +13,13 @@ from pathlib import Path
 from .benchmarks import load_catalogue
 from .engine import ERROR, FAIL, INFO, MANUAL, PASS
 
-ORDER = {FAIL: 0, ERROR: 1, MANUAL: 2, PASS: 3, INFO: 4}
+EXCEPTED = "EXCEPTED"  # a check whose only failures are covered by the exceptions file
+ORDER = {FAIL: 0, ERROR: 1, MANUAL: 2, EXCEPTED: 3, PASS: 4, INFO: 5}
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
 
 def overall(statuses):
-    for s in (FAIL, ERROR, MANUAL, PASS):
+    for s in (FAIL, ERROR, MANUAL, EXCEPTED, PASS):
         if s in statuses:
             return s
     return INFO if statuses else "NO RESOURCES"
@@ -31,14 +32,19 @@ def summarise(findings, checks):
     rows = []
     for c in checks:
         fs = by_check.get(c.id, [])
-        st = overall({f.status for f in fs})
+        st = overall({EXCEPTED if _excepted(f) else f.status for f in fs})
         if not fs:
             st = "NO RESOURCES"
         rows.append({"check": c, "status": st, "findings": fs,
-                     "failed": sum(1 for f in fs if f.status == FAIL),
+                     "failed": sum(1 for f in fs if f.status == FAIL and not _excepted(f)),
+                     "excepted": sum(1 for f in fs if _excepted(f)),
                      "total": len(fs)})
     rows.sort(key=lambda r: (ORDER.get(r["status"], 5), SEV_ORDER[r["check"].severity], r["check"].id))
     return rows
+
+
+def _excepted(f):
+    return f.status == FAIL and bool(getattr(f, "exception", None))
 
 
 def benchmark_scores(rows, selected):
@@ -48,9 +54,10 @@ def benchmark_scores(rows, selected):
         rel = [r for r in rows if any(b == key for b, _ in r["check"].benchmarks)]
         p = sum(1 for r in rel if r["status"] == PASS)
         f = sum(1 for r in rel if r["status"] == FAIL)
+        e = sum(1 for r in rel if r["status"] == EXCEPTED)
         ver = cat[key].get("pack_version") or cat[key]["version"]
         out.append({"key": key, "title": cat[key]["title"], "version": ver,
-                    "pass": p, "fail": f, "other": len(rel) - p - f,
+                    "pass": p, "fail": f, "excepted": e, "other": len(rel) - p - f - e,
                     "score": round(100 * p / (p + f)) if p + f else None})
     return out
 
@@ -65,7 +72,7 @@ def _refs(c):
     return out
 
 
-def write_all(out_dir: Path, meta: dict, findings, checks, selected, problems=None):
+def write_all(out_dir: Path, meta: dict, findings, checks, selected, problems=None, exceptions=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = summarise(findings, checks)
     scores = benchmark_scores(rows, selected)
@@ -80,6 +87,8 @@ def write_all(out_dir: Path, meta: dict, findings, checks, selected, problems=No
     }
     data["problems"] = problems or []
     data["manual_recommendations"] = manual_items(selected)
+    if exceptions is not None:
+        data["exceptions"] = exceptions
     (out_dir / "findings.json").write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
     paths = None
     if meta.get("attack_paths", True):
@@ -89,14 +98,18 @@ def write_all(out_dir: Path, meta: dict, findings, checks, selected, problems=No
 
     with (out_dir / "findings.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(["check_id", "title", "severity", "status", "scope", "region", "resource", "detail", "cis"])
+        w.writerow(["check_id", "title", "severity", "status", "scope", "region", "resource", "detail", "cis",
+                    "exception_id", "exception_owner", "exception_expires", "exception_reason"])
+        by_id = {x.id: x for x in checks}
         for f in findings:
-            c = next(x for x in checks if x.id == f.check_id) if f.check_id in {x.id for x in checks} else None
+            c = by_id.get(f.check_id)
+            ex = getattr(f, "exception", None) or {}
             w.writerow([f.check_id, c.title if c else "", c.severity if c else "", f.status, f.scope,
-                        f.region, f.resource, f.detail, "; ".join(_refs(c)) if c else ""])
+                        f.region, f.resource, f.detail, "; ".join(_refs(c)) if c else "",
+                        ex.get("id", ""), ex.get("owner", ""), ex.get("expires", ""), ex.get("reason", "")])
 
     (out_dir / "report.html").write_text(render_html(meta, rows, scores, findings, problems or [], paths,
-                                                     data["manual_recommendations"]), encoding="utf-8")
+                                                     data["manual_recommendations"], exceptions), encoding="utf-8")
     return out_dir
 
 
@@ -146,7 +159,7 @@ main{max-width:1200px;margin:0 auto;padding:24px 16px}h1{font-size:24px;margin:0
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .st{font-weight:600;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
-.FAIL{color:var(--fail)}.PASS{color:var(--pass)}.MANUAL{color:var(--warn)}.ERROR{color:var(--err)}.INFO,.NO{color:var(--info)}
+.FAIL{color:var(--fail)}.EXCEPTED{color:var(--info)}.PASS{color:var(--pass)}.MANUAL{color:var(--warn)}.ERROR{color:var(--err)}.INFO,.NO{color:var(--info)}
 details summary{cursor:pointer}.res td{font-size:13px}.filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
 .filters label{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;cursor:pointer}
 code{font-size:12px;word-break:break-all}.wrap{overflow-x:auto}
@@ -177,7 +190,46 @@ def _problems_html(problems):
             f"<th>Scope</th><th>Region</th><th>API call</th><th>Code</th><th>Message</th></tr>{rows}</table></div></details>")
 
 
-def render_html(meta, rows, scores, findings, problems=(), paths=None, manual=()):
+def _exceptions_html(rules):
+    if rules is None:
+        return ""
+    if not rules:
+        return "<h2>Exceptions</h2><p class='muted'>The exceptions file has no entries.</p>"
+    cls = {"active": "PASS", "expires soon": "MANUAL", "expired": "FAIL"}
+    body = "".join(
+        f"<tr><td><b>{_e(r['id'])}</b></td><td><span class='st {cls[r['state']]}'>{_e(r['state'].upper())}</span></td>"
+        f"<td><code>{_e(r['check'])}</code><div class='muted'>scope {_e(r['scope'])}, region {_e(r['region'])}, "
+        f"resource <code>{_e(r['resource'])}</code></div></td><td>{_e(r['reason'])}</td><td>{_e(r['owner'])}</td>"
+        f"<td>{_e(r['expires'])}</td><td>{r['matched']}"
+        f"{'<div class=muted>' + str(r['expired_matches']) + ' not applied, expired</div>' if r['expired_matches'] else ''}</td></tr>"
+        for r in rules)
+    matched = sum(r["matched"] for r in rules)
+    expired = sum(1 for r in rules if r["state"] == "expired")
+    unused = sum(1 for r in rules if not r["matched"] and not r["expired_matches"])
+    return (f"<h2>Exceptions</h2><p class='muted'>{len(rules)} accepted risk(s) in the exceptions file cover {matched} failed "
+            f"result(s). Those results still show as FAIL with the exception beside them, and a check whose only failures are "
+            f"excepted shows as EXCEPTED. {expired} exception(s) have expired and were not applied. {unused} matched nothing.</p>"
+            f"<details open><summary>Show exceptions</summary><div class='wrap'><table class='res'><tr><th>ID</th><th>State</th>"
+            f"<th>Applies to</th><th>Reason</th><th>Owner</th><th>Expires</th><th>Results</th></tr>{body}</table></div></details>")
+
+
+def _finding_status(f):
+    ex = getattr(f, "exception", None)
+    badge = f"<span class='st {f.status}'>{f.status}</span>"
+    if f.status == FAIL and ex:
+        badge += f"<div><span class='st EXCEPTED'>EXCEPTED {_e(ex['id'])}</span></div>"
+    return badge
+
+
+def _finding_detail(f):
+    ex = getattr(f, "exception", None)
+    if f.status != FAIL or not ex:
+        return _e(f.detail)
+    return (f"{_e(f.detail)}<div class='muted'>Accepted risk {_e(ex['id'])} (owner {_e(ex['owner'])}, until "
+            f"{_e(ex['expires'])}): {_e(ex['reason'])}</div>")
+
+
+def render_html(meta, rows, scores, findings, problems=(), paths=None, manual=(), exceptions=None):
     counts = defaultdict(int)
     for r in rows:
         counts[r["status"]] += 1
@@ -188,22 +240,23 @@ def render_html(meta, rows, scores, findings, problems=(), paths=None, manual=()
     cards = "".join(
         f"<div class='card'><div class='muted'>{_e(b['title'])}{' v' + _e(b['version']) if 'CIS' in b['title'] else ''}</div>"
         f"<div class='big'>{_e(b['score']) + '%' if b['score'] is not None else 'n/a'}</div>"
-        f"<div class='muted'>{b['pass']} passed, {b['fail']} failed, {b['other']} other</div>"
+        f"<div class='muted'>{b['pass']} passed, {b['fail']} failed{', ' + str(b['excepted']) + ' excepted' if b.get('excepted') else ''}, {b['other']} other</div>"
         f"<div class='bar'><i style='width:{b['score'] or 0}%'></i></div></div>" for b in scores)
-    statuses = ["FAIL", "ERROR", "MANUAL", "PASS", "INFO", "NO RESOURCES"]
+    statuses = ["FAIL", "ERROR", "MANUAL"] + (["EXCEPTED"] if exceptions is not None else []) + ["PASS", "INFO", "NO RESOURCES"]
     filt = "".join(f"<label><input type='checkbox' value='{s}' {'checked' if s in ('FAIL', 'ERROR', 'MANUAL') else ''}> {s.title()} ({counts.get(s, 0)})</label>" for s in statuses)
     body = []
     for i, r in enumerate(rows):
         c = r["check"]
         st = r["status"]
         res = "".join(
-            f"<tr><td><span class='st {f.status}'>{f.status}</span></td><td><code>{_e(f.resource)}</code></td>"
-            f"<td>{_e(f.region)}</td><td>{_e(f.scope)}</td><td>{_e(f.detail)}</td></tr>"
-            for f in sorted(r["findings"], key=lambda x: ORDER.get(x.status, 5)))
+            f"<tr><td>{_finding_status(f)}</td><td><code>{_e(f.resource)}</code></td>"
+            f"<td>{_e(f.region)}</td><td>{_e(f.scope)}</td><td>{_finding_detail(f)}</td></tr>"
+            for f in sorted(r["findings"], key=lambda x: ORDER.get(EXCEPTED if _excepted(x) else x.status, 6)))
         body.append(
             f"<tr class='chk' data-status='{st}' data-detail='d{i}'><td><span class='st {st.split()[0]}'>{st}</span></td>"
             f"<td>{_e(c.severity.title())}</td><td><b>{_e(c.title)}</b><div class='muted'><code>{_e(c.id)}</code></div></td>"
-            f"<td>{'<br>'.join(_e(x) for x in _refs(c))}</td><td>{r['failed']} / {r['total']}</td></tr>"
+            f"<td>{'<br>'.join(_e(x) for x in _refs(c))}</td><td>{r['failed']} / {r['total']}"
+            f"{'<div class=muted>' + str(r['excepted']) + ' excepted</div>' if r.get('excepted') else ''}</td></tr>"
             f"<tr id='d{i}'><td></td><td colspan='4'><details><summary>Details, remediation and API calls</summary>"
             f"<p><b>Remediation.</b> {_e(c.remediation)}</p>"
             f"<p><b>Read only API calls.</b> {', '.join('<code>' + _e(x) + '</code>' for x in c.calls)}"
@@ -216,8 +269,9 @@ def render_html(meta, rows, scores, findings, problems=(), paths=None, manual=()
 <div class="muted">Generated {_e(meta['finished'])} by CloudReview {_e(meta['tool_version'])}. Read only assessment.</div>
 <h2>Scope</h2><ul>{scope_lines or '<li>No scope completed</li>'}</ul>
 <h2>Benchmark results</h2><div class="cards">{cards}</div>
-<p class="muted">Score is checks passed divided by checks passed plus failed. Manual, error and no resource results are excluded from the score.</p>
+<p class="muted">Score is checks passed divided by checks passed plus failed. Manual, excepted, error and no resource results are excluded from the score.</p>
 {_paths_html(paths)}
+{_exceptions_html(exceptions)}
 {_problems_html(list(problems))}
 {_manual_html(list(manual))}
 <h2>Checks</h2><div class="filters">{filt}</div>

@@ -64,8 +64,6 @@ The biggest gaps are service breadth, framework mapping and workflow features su
 | Proven across many live estates | All mature tools | Critical, under way through live engagements |
 | Newest CIS Foundations (AWS 7.1.0, Azure 7.0.0) | Prowler has CIS AWS 7.0 and Azure 6.0. No surveyed tool has AWS 7.1.0 or Azure 7.0.0 yet | High |
 | About 14 automated Azure Foundations 5.0.0 items | Powerpipe | High |
-| Accepted risk or exceptions file | Prowler mutelist, ScubaGear YAML, CloudSploit suppress | High |
-| Comparison between two runs | ScubaGear diff | High |
 | Frameworks beyond CIS (NIST, PCI DSS, ISO 27001, SOC 2, NIS2, Essential Eight, Cyber Essentials) | Prowler, Powerpipe | High |
 | Standard exports (OCSF, ASFF, SARIF, JUnit) | Prowler, Powerpipe, CloudSploit | Medium |
 | Service breadth (about 300 AWS and Azure checks against Prowler's 853) | Prowler, Powerpipe | Medium, ongoing |
@@ -128,8 +126,8 @@ Exit criteria. Every automated item in the newest Foundations benchmarks is impl
 
 The goal is to match Prowler, ScubaGear and CloudSploit on the features assessors use every engagement.
 
-- [ ] Exceptions file in TOML, matching on check, account or subscription, region and resource, with a reason, owner and expiry date. Excepted findings stay visible but marked
-- [ ] Run comparison command that shows new, fixed, unchanged and excepted findings between two result folders, in HTML and CSV
+- [x] Exceptions file in TOML, matching on check, account or subscription, region and resource, with a reason, owner and expiry date. Excepted findings stay visible but marked
+- [x] Run comparison command that shows new, fixed, unchanged and excepted findings between two result folders, in HTML and CSV. It also reports findings the retest could not confirm as "not retested" rather than fixed
 - [ ] Exports in JSON OCSF, ASFF for Security Hub import, SARIF and JUnit, all written with the standard library
 - [ ] Remediation guidance per check as CLI, portal steps and a Terraform or Bicep snippet, never run by the tool
 - [ ] Executive summary page for the client with counts by severity, benchmark and account

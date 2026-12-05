@@ -1,0 +1,38 @@
+# CloudReview exceptions file (accepted risks)
+# Copy this file to exceptions.toml, then use it with
+#   python -m cloudreview run --exceptions exceptions.toml
+# or set  exceptions = "exceptions.toml"  under [general] in scope.toml.
+# Check it at any time with  python -m cloudreview exceptions exceptions.toml
+#
+# Each [[exception]] covers FAIL results that match every field given. Fields:
+#   check     the check id, from 'python -m cloudreview checks' or the report. Required
+#   scope     AWS account id, Azure subscription id or Entra tenant id. Default "*"
+#   region    AWS region or Azure location, as shown in the report. Default "*"
+#   resource  the resource exactly as shown in the report, such as an ARN or Azure resource id. Default "*"
+#   reason    why the risk is accepted. Required
+#   owner     who accepted it. Required
+#   expires   the last day it applies, written as a date with no quotes. Required
+#   id        a short reference for the report. Default EX-001, EX-002 and so on by position
+# check, scope, region and resource accept * (anything) and ? (one character) as wildcards.
+# Matching ignores upper and lower case, because Azure resource ids vary in case.
+#
+# Excepted results stay in every output, marked with the exception. They are not hidden.
+# Once the expiry date has passed the exception is ignored and the result shows as FAIL again.
+
+[[exception]]
+id = "EX-001"
+check = "aws.s3.block_public_access"
+scope = "123456789012"
+resource = "s3://example-public-website*"
+reason = "Hosts the public marketing website. Content is reviewed before upload."
+owner = "Head of Platform"
+expires = 2027-06-30
+
+[[exception]]
+id = "EX-002"
+check = "azure.storage.*"
+scope = "00000000-0000-0000-0000-000000000000"
+resource = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-sandbox/*"
+reason = "Sandbox subscription with no client data, rebuilt weekly."
+owner = "Cloud Engineering Lead"
+expires = 2027-03-31

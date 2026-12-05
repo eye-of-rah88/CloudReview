@@ -671,6 +671,7 @@ This creates `scope.toml` in the current folder. Open it in a text editor, for e
 | Key Vault expiry checks | `[azure] keyvault_items` | `--keyvault-items` | `false` |
 | Secret scan of Lambda and EC2 user data | `[aws] scan_for_secrets` | `--scan-secrets` | `false` |
 | Attack path map | `[general] attack_paths` | `--no-attack-paths` | `true` |
+| Accepted risks | `[general] exceptions` | `--exceptions` | `"exceptions.toml"` |
 
 In `scope.toml`, lists use square brackets and every text value is in double quotes, for example `regions = ["eu-west-2", "eu-west-1"]`.
 
@@ -801,6 +802,7 @@ All commands start with `python -m cloudreview`, run from the CloudReview folder
 | `--keyvault-items` | Check Key Vault key, secret and certificate expiry dates. Names and dates only | `--keyvault-items` |
 | `--scan-secrets` | Look for secret patterns in Lambda settings and EC2 user data. Values are never saved | `--scan-secrets` |
 | `--no-attack-paths` | Skip the attack path map | `--no-attack-paths` |
+| `--exceptions` | An exceptions file of accepted risks to mark in the results (section 9.8) | `--exceptions exceptions.toml` |
 | `--debug` | Show every API call on screen. `run.log` always has them | `--debug` |
 
 A full example that uses many of these together
@@ -866,7 +868,88 @@ Rebuilds the attack path map from an earlier run folder, without contacting AWS 
 python -m cloudreview attack-paths output/cloudreview-20261203-140500
 ```
 
-### 9.8 docs
+### 9.8 Exceptions (accepted risks)
+
+When the client accepts a risk, record it in an exceptions file so the agreed findings are marked in every later run instead of being argued again. Start from the example
+
+```
+cp exceptions.example.toml exceptions.toml
+```
+
+Each accepted risk is one `[[exception]]` table
+
+```
+[[exception]]
+id = "EX-001"
+check = "aws.s3.block_public_access"
+scope = "123456789012"
+resource = "s3://example-public-website*"
+reason = "Hosts the public marketing website. Content is reviewed before upload."
+owner = "Head of Platform"
+expires = 2027-06-30
+```
+
+| Field | Meaning | Needed |
+|---|---|---|
+| `check` | The check id, as shown in the report or by `python -m cloudreview checks` | Yes |
+| `scope` | The AWS account id, Azure subscription id or Entra tenant id | No, default every scope |
+| `region` | The AWS region or Azure location, as shown in the report | No, default every region |
+| `resource` | The resource exactly as shown in the report, such as `s3://name`, an ARN or an Azure resource id | No, default every resource |
+| `reason` | Why the risk is accepted | Yes |
+| `owner` | Who accepted it | Yes |
+| `expires` | The last day it applies, written as a date without quotes | Yes |
+| `id` | A short reference shown in the report | No, default `EX-001`, `EX-002` and so on |
+
+`check`, `scope`, `region` and `resource` accept `*` for anything and `?` for one character. Matching ignores upper and lower case. An entry that would match every finding is refused.
+
+Check the file before a run. Any mistake, such as a missing owner or a misspelt field name, is reported with the entry number
+
+```
+python -m cloudreview exceptions exceptions.toml
+```
+
+Then run with it, or set `exceptions = "exceptions.toml"` under `[general]` in `scope.toml`
+
+```
+python -m cloudreview run --exceptions exceptions.toml
+```
+
+What changes in the results
+
+- Only FAIL results are excepted. They keep the FAIL status, so nothing is hidden, and gain the exception id, owner, expiry and reason in `report.html`, `findings.json` and the `exception_` columns of `findings.csv`.
+- A check whose only failures are excepted shows as EXCEPTED and is left out of the benchmark score, like manual results.
+- The report lists every exception with how many results it covered. Exceptions that matched nothing are worth removing.
+- From the day after its expiry date an exception is ignored, the result shows as FAIL again, and the report and console say it has expired.
+- A copy of the exceptions file is saved in the run folder, and its hash is in `findings.json`, so the run records exactly what was accepted.
+- Attack paths still use excepted failures, because accepting a risk does not remove the path.
+
+### 9.9 diff
+
+Compares two run folders, usually the first assessment and the retest, without contacting AWS or Azure. Give the earlier folder first.
+
+```
+python -m cloudreview diff output/cloudreview-20261203-140500 output/cloudreview-20270115-093000
+```
+
+Each failed result is matched on check, scope, region and resource and put in one group.
+
+| Group | Meaning |
+|---|---|
+| New | Fails in the later run and did not fail before |
+| Unchanged | Fails in both runs |
+| Excepted | Fails in the later run and is covered by an exception |
+| Fixed | Failed before, and the later run assessed the same check in the same scope without failing it. Either it passed or the resource no longer exists |
+| Not retested | Failed before, but the later run did not assess it: the scope or check was not in the run, or it gave an ERROR or MANUAL result. These are not counted as fixed |
+
+It writes `comparison.html`, `comparison.csv` and `comparison.json` into the later run folder, and prints the counts. It also notes scopes missing from the later run, different benchmark selections and folders given in the wrong order.
+
+| Option | What it does | Example |
+|---|---|---|
+| `--exceptions` | Apply this exceptions file to the later run, instead of the marks saved when it ran. Useful when exceptions were agreed after the retest | `--exceptions exceptions.toml` |
+| `--output` | Write the comparison files to this folder instead | `--output comparisons/client-a` |
+| `--fail-on-new` | Exit with status 1 when there are new findings, for use in a pipeline | `--fail-on-new` |
+
+### 9.10 docs
 
 Regenerates `docs/CHECKS.md` and the files in `policies/` from the code. This is for people changing the tool and is not needed to run an assessment.
 

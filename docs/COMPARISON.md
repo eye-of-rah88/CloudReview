@@ -31,7 +31,8 @@ The table takes each main feature of ScoutSuite and Powerpipe in turn and shows 
 | Keep benchmarks current | Rules change only with a new ScoutSuite release, last in 2024 | Update the mod | Check the CIS website for newer versions, then download, review and approve a hash checked check pack. No code change is needed |
 | Write your own checks | JSON rule files | HCL and SQL | Python checks, or declarative rules inside a check pack |
 | Tune a check | Rule arguments in the ruleset | Mod variables | Edit the values in a pack rule and approve it again. Python checks need a code change |
-| Accept known exceptions | Exceptions file | Not built in, filter in SQL or with tags | Not built in yet |
+| Accept known exceptions | Exceptions file | Not built in, filter in SQL or with tags | TOML exceptions file with a reason, owner and expiry date per entry. Excepted results stay visible and marked |
+| Compare two runs | Not built in | Not built in, snapshots compared by hand | `diff` command sorts findings into new, fixed, unchanged, excepted and not retested, in HTML, CSV and JSON |
 | Reports | Offline HTML viewer with JSON results | Terminal, dashboard server, and export to HTML, Markdown, CSV, JSON, ASFF and NUnit3 | Offline HTML report, separate attack path page, JSON, CSV, errors file and full run log |
 | Items CIS says must be checked by hand | Not listed | Listed as manual controls | Listed in the report so the assessor can see what is left |
 | Least privilege permissions | Documents broad read only policies | Uses whatever the plugin credentials allow | Generates a least privilege IAM policy, Azure custom role and Graph permission list from the code |
@@ -125,11 +126,9 @@ These are the areas where CloudReview still falls short. Most of them are things
 | Only AWS, Azure and Entra ID | ScoutSuite adds GCP, Alibaba Cloud, Oracle Cloud, DigitalOcean and Kubernetes. Powerpipe covers any Steampipe plugin | Other clouds need a different tool for now |
 | Only CIS and CloudReview's own checks | Powerpipe maps to NIST, PCI DSS, HIPAA, SOC 2, GDPR, FedRAMP and AWS Foundational Security Best Practices | Clients wanting a framework report other than CIS would need the results mapped by hand |
 | Fewer services. Nothing yet for OpenSearch, EMR, SageMaker, Glue, WAF, Network Firewall, Synapse, Data Factory, API Management and others | Powerpipe | These are usually lower priority, but matter for data platform clients |
-| No exceptions or accepted risk file | ScoutSuite | Known accepted findings appear in every run |
 | No interactive dashboard or live querying | Powerpipe | The offline HTML report covers most needs and avoids running a local server |
 | No ASFF, NUnit or SARIF export for Security Hub or CI pipelines | Powerpipe | JSON and CSV exports can be converted if a client needs it |
 | No automatic discovery of every account in an AWS Organization | Neither tool does this natively, though Powerpipe aggregators make many accounts easy to query once configured | Accounts have to be listed in the scope file |
-| No comparison between two runs | Powerpipe snapshots can be saved and shared, though comparison is also manual | Progress between assessments has to be compared by hand from the CSV |
 
 The first three rows matter most before a client engagement. The rest are product choices and could be added later if clients ask for them.
 
